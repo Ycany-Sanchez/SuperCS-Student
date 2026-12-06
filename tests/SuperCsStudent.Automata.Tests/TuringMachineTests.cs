@@ -280,6 +280,9 @@ public class TuringMachineTests
         var parametricCases = new (string Spec, string[] Words)[]
         {
             ("a^m b^2n c^n", new[] { "e", "a", "bbc", "abbc", "aabbbbcc", "bc", "bbcc", "cc", "ba" }),
+            ("a^m b^2m c^n n,m >= 0", new[] { "e", "c", "cc", "abb", "abbc", "aabbbbcc", "a", "b", "ab", "abbb", "bc", "ba" }),
+            ("a^m b^2m c^n, n,m >= 0", new[] { "e", "abb", "abbc", "ab", "ba" }),
+            ("a^n b^m n > m >= 1", new[] { "aab", "aaabb", "ab", "aa", "e" }),
             ("a^n b^m where n > m", new[] { "e", "a", "aa", "aab", "ab", "abb", "ba" }),
             ("a^n b^m c^k where n + m = k", new[] { "e", "ac", "bc", "abcc", "aabccc", "abc", "cc" }),
             ("#a = #b", new[] { "e", "ab", "ba", "aabb", "abba", "a", "aab", "abb" })

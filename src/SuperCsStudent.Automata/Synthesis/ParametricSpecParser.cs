@@ -199,6 +199,24 @@ public static class ParametricSpecParser
             return (mParen.Groups["pattern"].Value.Trim(), mParen.Groups["pred"].Value.Trim());
         }
 
+        // 4. Bare trailing predicate after the last exponent term:
+        //    e.g. "a^m b^2m c^n n,m >= 0", "a^m b^2m c^n, n,m >= 0", "a^n b^m n > m >= 1"
+        var blockMatches = BlockSignalRegex.Matches(inner);
+        if (blockMatches.Count > 0)
+        {
+            var last = blockMatches[^1];
+            var afterLast = last.Index + last.Length;
+            if (afterLast < inner.Length)
+            {
+                var tail = inner[afterLast..].Trim();
+                if (ContainsComparison(tail))
+                {
+                    var cleanedPred = tail.TrimStart(',', ';').Trim();
+                    return (inner[..afterLast].Trim(), cleanedPred);
+                }
+            }
+        }
+
         return (inner.Trim(), string.Empty);
     }
 
