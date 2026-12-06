@@ -403,32 +403,9 @@ public static class LanguageSpecCompiler
         // 0. Generalized user-authored parametric language compiler
         //    Handles arbitrary block-exponent specs (e.g. a^n b^m where n > m, a^n b^m c^k where n + m = k,
         //    a^n b^m c^k where n > m > k, { x^i y^j | i >= 2j, j >= 1 }) and symbol-count specs (#x >= #y)
-        var generalized = ParametricLanguageCompiler.TryCompile(rawSpec, explicitAlphabet);
+        var generalized = ParametricLanguageCompiler.TryCompile(rawSpec, explicitAlphabet, tmDirection);
         if (generalized is not null)
         {
-            // When FromRight is requested for classic a^n b^n / a^2n b^n / a^n b^n c^n specs, use exact native FromRight deciders
-            if (tmDirection == TmScanDirection.FromRight)
-            {
-                var m2 = Regex.Match(compact, @"^\{?([a-z0-9])\^n([a-z0-9])\^n\}?$");
-                var m3 = Regex.Match(compact, @"^\{?([a-z0-9])\^n([a-z0-9])\^n([a-z0-9])\^n\}?$");
-                TmSchema? rightSchema = null;
-                if (m2.Success && m2.Groups[1].Value != m2.Groups[2].Value)
-                {
-                    rightSchema = BuildAnBnSchema(m2.Groups[1].Value[0], m2.Groups[2].Value[0], TmScanDirection.FromRight);
-                }
-                else if (m3.Success && m3.Groups[1].Value != m3.Groups[2].Value && m3.Groups[2].Value != m3.Groups[3].Value && m3.Groups[1].Value != m3.Groups[3].Value)
-                {
-                    rightSchema = BuildAnBnCnSchema(m3.Groups[1].Value[0], m3.Groups[2].Value[0], m3.Groups[3].Value[0], TmScanDirection.FromRight);
-                }
-                if (rightSchema is not null)
-                {
-                    return generalized with
-                    {
-                        TmSchema = rightSchema,
-                        CompiledTm = TmSchemaCompiler.Compile(rightSchema)
-                    };
-                }
-            }
             return generalized;
         }
 

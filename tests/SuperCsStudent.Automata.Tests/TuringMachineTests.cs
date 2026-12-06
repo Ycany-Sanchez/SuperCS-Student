@@ -275,5 +275,33 @@ public class TuringMachineTests
         Assert.Equal("L", customRight.Nodes.Single(n => n.Id == customRight.StartNodeId).Label);
         var backToLeft = customRight.WithStartDirection(TmScanDirection.FromLeft);
         Assert.Equal("L_# R", backToLeft.Nodes.Single(n => n.Id == backToLeft.StartNodeId).Label);
+
+        // 7. Generalized parametric custom constraints (including a^m b^2n c^n, n > m, n + m = k, #a = #b)
+        var parametricCases = new (string Spec, string[] Words)[]
+        {
+            ("a^m b^2n c^n", new[] { "e", "a", "bbc", "abbc", "aabbbbcc", "bc", "bbcc", "cc", "ba" }),
+            ("a^n b^m where n > m", new[] { "e", "a", "aa", "aab", "ab", "abb", "ba" }),
+            ("a^n b^m c^k where n + m = k", new[] { "e", "ac", "bc", "abcc", "aabccc", "abc", "cc" }),
+            ("#a = #b", new[] { "e", "ab", "ba", "aabb", "abba", "a", "aab", "abb" })
+        };
+
+        foreach (var (spec, words) in parametricCases)
+        {
+            var left = LanguageSpecCompiler.Compile(spec, LanguageSpecMode.Auto, tmDirection: TmScanDirection.FromLeft);
+            var right = LanguageSpecCompiler.Compile(spec, LanguageSpecMode.Auto, tmDirection: TmScanDirection.FromRight);
+
+            Assert.Equal("L_# R", left.TmSchema.Nodes.Single(n => n.Id == left.TmSchema.StartNodeId).Label);
+            Assert.Equal("L", right.TmSchema.Nodes.Single(n => n.Id == right.TmSchema.StartNodeId).Label);
+
+            var cLeft = TmSchemaCompiler.Compile(left.TmSchema);
+            var cRight = TmSchemaCompiler.Compile(right.TmSchema);
+            foreach (var w in words)
+            {
+                var rLeft = cLeft.Trace(w);
+                var rRight = cRight.Trace(w);
+                Assert.True(rRight.HaltedNormally, $"Right-start parametric TM failed to halt on '{w}' for '{spec}'");
+                Assert.Equal(rLeft.AcceptedDecision, rRight.AcceptedDecision);
+            }
+        }
     }
 }

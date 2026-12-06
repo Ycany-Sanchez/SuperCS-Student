@@ -24,15 +24,18 @@ public static class ParametricLanguageCompiler
     private const int MaxOffset = 10;
     private const int MaxBound = 10;
 
-    public static LanguageSpecCompilationResult? TryCompile(string rawSpec, IEnumerable<char>? explicitAlphabet = null)
+    public static LanguageSpecCompilationResult? TryCompile(
+        string rawSpec,
+        IEnumerable<char>? explicitAlphabet = null,
+        TmScanDirection tmDirection = TmScanDirection.FromLeft)
     {
         var parsed = ParametricSpecParser.TryParse(rawSpec, explicitAlphabet);
         if (parsed is null) return null;
 
         return parsed switch
         {
-            BlockExponentSpec blockSpec => CompileBlockSpec(blockSpec),
-            SymbolCountSpec countSpec => CompileSymbolCountSpec(countSpec),
+            BlockExponentSpec blockSpec => CompileBlockSpec(blockSpec, tmDirection),
+            SymbolCountSpec countSpec => CompileSymbolCountSpec(countSpec, tmDirection),
             _ => null
         };
     }
@@ -485,7 +488,9 @@ public static class ParametricLanguageCompiler
     // MAIN BLOCK COMPILER DISPATCH
     // =========================================================================
 
-    private static LanguageSpecCompilationResult CompileBlockSpec(BlockExponentSpec spec)
+    private static LanguageSpecCompilationResult CompileBlockSpec(
+        BlockExponentSpec spec,
+        TmScanDirection tmDirection = TmScanDirection.FromLeft)
     {
         var branches = NormalizeBranches(spec).Where(b => !b.Unsatisfiable).ToList();
         if (branches.Count == 0)
@@ -500,19 +505,19 @@ public static class ParametricLanguageCompiler
         // Case 0: Every branch has NO cross-variable constraints (or every constrained pair is finite) -> REGULAR!
         if (branches.All(b => IsRegularBranch(b)))
         {
-            return CompileRegularBlockLanguage(spec, branches, alphabet, tests);
+            return CompileRegularBlockLanguage(spec, branches, alphabet, tests, tmDirection);
         }
 
         // Case 1: 2-block language
         if (spec.Blocks.Count == 2)
         {
-            return CompileTwoBlockLanguage(spec, branches, alphabet, tests);
+            return CompileTwoBlockLanguage(spec, branches, alphabet, tests, tmDirection);
         }
 
         // Case 2: 3-block language
         if (spec.Blocks.Count == 3)
         {
-            return CompileThreeBlockLanguage(spec, branches, alphabet, tests);
+            return CompileThreeBlockLanguage(spec, branches, alphabet, tests, tmDirection);
         }
 
         throw new FormatException($"Unsupported parametric specification '{spec.RawSpecification}'.");
@@ -540,7 +545,8 @@ public static class ParametricLanguageCompiler
         BlockExponentSpec spec,
         IReadOnlyList<NormalizedBranch> branches,
         IReadOnlyList<char> alphabet,
-        IReadOnlyList<LanguageTestCase> tests)
+        IReadOnlyList<LanguageTestCase> tests,
+        TmScanDirection tmDirection = TmScanDirection.FromLeft)
     {
         var branchRegexes = new List<string>();
         var syms = spec.Blocks.Select(b => b.Symbol).ToArray();
@@ -605,7 +611,7 @@ public static class ParametricLanguageCompiler
         var compiled = RegexCompiler.Compile(fullRegex, alphabet);
         var minDfa = compiled.MinimalDfa;
         var rg = RegularGrammarConverter.DfaToRegularGrammar(minDfa);
-        var schema = LanguageSpecCompiler.DfaToDecidableTmSchema(minDfa, $"Decider: {spec.RawSpecification}");
+        var schema = LanguageSpecCompiler.DfaToDecidableTmSchema(minDfa, $"Decider: {spec.RawSpecification}", tmDirection);
         var compiledTm = TmSchemaCompiler.Compile(schema);
 
         return new LanguageSpecCompilationResult(
@@ -726,7 +732,8 @@ public static class ParametricLanguageCompiler
         BlockExponentSpec spec,
         IReadOnlyList<NormalizedBranch> branches,
         IReadOnlyList<char> alphabet,
-        IReadOnlyList<LanguageTestCase> tests)
+        IReadOnlyList<LanguageTestCase> tests,
+        TmScanDirection tmDirection = TmScanDirection.FromLeft)
     {
         var s1 = spec.Blocks[0].Symbol;
         var s2 = spec.Blocks[1].Symbol;
@@ -740,7 +747,7 @@ public static class ParametricLanguageCompiler
             var pda = CfgToPdaConverter.Convert(cfg);
             var tm = BuildTwoBlockPeelingTmSchema(
                 $"Decider: {spec.RawSpecification}",
-                s1, s2, rel, br.Bounds[0].Min, br.Bounds[1].Min, alphabet);
+                s1, s2, rel, br.Bounds[0].Min, br.Bounds[1].Min, alphabet, tmDirection);
             return BuildResult(spec.RawSpecification, LanguageClass.ContextFree,
                 FormatSpecTitle(spec),
                 $"Context-free 2-block linear language synthesized into exact CFG ({cfg.Rules.Count} rules), PDA, and decidable TM.",
@@ -757,7 +764,8 @@ public static class ParametricLanguageCompiler
                 $"Decider: {spec.RawSpecification}",
                 new[] { s1, s2 },
                 branches,
-                alphabet);
+                alphabet,
+                tmDirection);
             var desc = cfg is not null
                 ? $"Context-free 2-block cone language synthesized into exact CFG ({cfg.Rules.Count} rules), PDA, and non-destructive mark-and-restore TM."
                 : "Context-free 2-block conjunction decided by a non-destructive 2-pass mark-and-restore Turing Machine.";
@@ -786,7 +794,8 @@ public static class ParametricLanguageCompiler
                 $"Decider: {spec.RawSpecification}",
                 new[] { s1, s2 },
                 branches,
-                alphabet);
+                alphabet,
+                tmDirection);
             return BuildResult(spec.RawSpecification, LanguageClass.ContextFree,
                 FormatSpecTitle(spec),
                 $"Context-free union of {branches.Count} linear constraints synthesized into CFG ({unionCfg.Rules.Count} rules), PDA, and mark-and-restore TM.",
@@ -798,7 +807,8 @@ public static class ParametricLanguageCompiler
             $"Decider: {spec.RawSpecification}",
             new[] { s1, s2 },
             branches,
-            alphabet);
+            alphabet,
+            tmDirection);
         return BuildResult(spec.RawSpecification, LanguageClass.ContextFree,
             FormatSpecTitle(spec),
             "Context-free parametric language decided by a non-destructive mark-and-restore Turing Machine.",
@@ -1081,7 +1091,8 @@ public static class ParametricLanguageCompiler
         TwoVarRelation rel,
         int xMin,
         int yMin,
-        IReadOnlyList<char> alphabet)
+        IReadOnlyList<char> alphabet,
+        TmScanDirection tmDirection = TmScanDirection.FromLeft)
     {
         var p = rel.CoeffA;
         var q = rel.CoeffB;
@@ -1104,9 +1115,97 @@ public static class ParametricLanguageCompiler
             .Node("rej_mid", "R_# E N R");
 
         // --- Phase 1: Validate s1* s2* order AND lower bounds x >= xMin, y >= yMin ---
-        // Start scanning at first cell
         var phase2Entry = "px_0";
-        if (xMin == 0 && yMin == 0)
+        if (tmDirection == TmScanDirection.FromRight)
+        {
+            // Scan right-to-left: s2 (yMin..inf) -> s1 (xMin..inf) -> left '#' -> R_# -> px_0
+            b.Node("v_to_p2", "R_#")
+             .Edge("v_to_p2", phase2Entry, "*");
+
+            if (xMin == 0 && yMin == 0)
+            {
+                b.StartNode("v_start", "L")
+                 .Node("v_b", "L")
+                 .Node("v_a", "L");
+
+                b.Edge("v_start", "v_b", s2.ToString())
+                 .Edge("v_start", "v_a", s1.ToString())
+                 .Edge("v_start", "v_to_p2", "#")
+                 .Edge("v_start", "rej_mid", "other");
+
+                b.Edge("v_b", "v_b", s2.ToString())
+                 .Edge("v_b", "v_a", s1.ToString())
+                 .Edge("v_b", "v_to_p2", "#")
+                 .Edge("v_b", "rej_mid", "other");
+
+                b.Edge("v_a", "v_a", s1.ToString())
+                 .Edge("v_a", "v_to_p2", "#")
+                 .Edge("v_a", "rej_mid", "other");
+            }
+            else
+            {
+                b.StartNode("v_init", "L");
+                var cur = "v_init";
+                for (var k = 0; k < yMin; k++)
+                {
+                    var next = k + 1 < yMin ? $"v_ymin_{k + 1}" : "v_b_more";
+                    b.Node(next, "L");
+                    b.Edge(cur, next, s2.ToString());
+                    b.Edge(cur, "rej_mid", "other");
+                    cur = next;
+                }
+                if (yMin == 0)
+                {
+                    b.Node("v_b_more", "L");
+                    b.Edge("v_init", "v_b_more", s2.ToString());
+                    var afterFirstA = xMin > 1 ? "v_xmin_1" : "v_a_more";
+                    if (xMin == 0)
+                    {
+                        b.Node("v_a_more", "L");
+                        b.Edge("v_init", "v_a_more", s1.ToString());
+                        b.Edge("v_init", "v_to_p2", "#");
+                    }
+                    else
+                    {
+                        b.Node(afterFirstA, "L");
+                        b.Edge("v_init", afterFirstA, s1.ToString());
+                        b.Edge("v_init", "rej_mid", "#");
+                    }
+                    b.Edge("v_init", "rej_mid", "other");
+                }
+
+                b.Edge("v_b_more", "v_b_more", s2.ToString());
+                if (xMin == 0)
+                {
+                    if (!HasNode(b, "v_a_more")) b.Node("v_a_more", "L");
+                    b.Edge("v_b_more", "v_a_more", s1.ToString());
+                    b.Edge("v_b_more", "v_to_p2", "#");
+                    b.Edge("v_b_more", "rej_mid", "other");
+                }
+                else
+                {
+                    var firstATarget = xMin > 1 ? "v_xmin_1" : "v_a_more";
+                    if (!HasNode(b, firstATarget)) b.Node(firstATarget, "L");
+                    b.Edge("v_b_more", firstATarget, s1.ToString());
+                    b.Edge("v_b_more", "rej_mid", "other");
+
+                    var aCur = firstATarget;
+                    for (var k = 1; k < xMin; k++)
+                    {
+                        var next = k + 1 < xMin ? $"v_xmin_{k + 1}" : "v_a_more";
+                        if (!HasNode(b, next)) b.Node(next, "L");
+                        b.Edge(aCur, next, s1.ToString());
+                        b.Edge(aCur, "rej_mid", "other");
+                        aCur = next;
+                    }
+                }
+
+                b.Edge("v_a_more", "v_a_more", s1.ToString());
+                b.Edge("v_a_more", "v_to_p2", "#");
+                b.Edge("v_a_more", "rej_mid", "other");
+            }
+        }
+        else if (xMin == 0 && yMin == 0)
         {
             b.StartNode("v_start", "L_# R")
              .Node("v_a", "R")
@@ -1349,7 +1448,8 @@ public static class ParametricLanguageCompiler
         BlockExponentSpec spec,
         IReadOnlyList<NormalizedBranch> branches,
         IReadOnlyList<char> alphabet,
-        IReadOnlyList<LanguageTestCase> tests)
+        IReadOnlyList<LanguageTestCase> tests,
+        TmScanDirection tmDirection = TmScanDirection.FromLeft)
     {
         var s1 = spec.Blocks[0].Symbol;
         var s2 = spec.Blocks[1].Symbol;
@@ -1367,7 +1467,8 @@ public static class ParametricLanguageCompiler
                 $"Decider: {spec.RawSpecification}",
                 new[] { s1, s2, s3 },
                 branches,
-                alphabet);
+                alphabet,
+                tmDirection);
 
             return BuildResult(spec.RawSpecification, LanguageClass.ContextFree,
                 FormatSpecTitle(spec),
@@ -1380,7 +1481,8 @@ public static class ParametricLanguageCompiler
             $"Decider: {spec.RawSpecification}",
             new[] { s1, s2, s3 },
             branches,
-            alphabet);
+            alphabet,
+            tmDirection);
 
         return BuildResult(spec.RawSpecification, LanguageClass.ContextSensitive,
             FormatSpecTitle(spec),
@@ -1756,7 +1858,9 @@ public static class ParametricLanguageCompiler
     // FAMILY 4: UNORDERED SYMBOL-COUNT LANGUAGES (#s1 op #s2)
     // =========================================================================
 
-    private static LanguageSpecCompilationResult CompileSymbolCountSpec(SymbolCountSpec spec)
+    private static LanguageSpecCompilationResult CompileSymbolCountSpec(
+        SymbolCountSpec spec,
+        TmScanDirection tmDirection = TmScanDirection.FromLeft)
     {
         ValidateBounds(spec.Coeff1, spec.Coeff2, spec.Offset);
         var tests = GenerateSymbolCountSuggestedTests(spec);
@@ -1771,7 +1875,7 @@ public static class ParametricLanguageCompiler
             ? CfgToPdaConverter.Convert(cfg)
             : BuildCounterPda(spec);
 
-        var tm = BuildSymbolCountMarkingTmSchema(spec);
+        var tm = BuildSymbolCountMarkingTmSchema(spec, tmDirection);
 
         var title = FormatSymbolCountTitle(spec);
         var desc = cfg is not null
@@ -1891,7 +1995,9 @@ public static class ParametricLanguageCompiler
         return PushdownAutomaton.ParseTransitions(string.Join('\n', lines));
     }
 
-    private static TmSchema BuildSymbolCountMarkingTmSchema(SymbolCountSpec spec)
+    private static TmSchema BuildSymbolCountMarkingTmSchema(
+        SymbolCountSpec spec,
+        TmScanDirection tmDirection = TmScanDirection.FromLeft)
     {
         var used = new HashSet<char>(spec.Alphabet) { 'y', 'n', AutomataSymbols.DefaultBlank };
         var m1 = PickFreshMarker('X', used);
@@ -1908,14 +2014,30 @@ public static class ParametricLanguageCompiler
 
         // Validate all characters belong to spec.Alphabet
         var allowedList = string.Join(", ", spec.Alphabet);
-        b.StartNode("v_start", "L_# R")
-         .Node("v_scan", "R")
-         .Edge("v_start", "v_scan", allowedList)
-         .Edge("v_start", "chk_start", "#")
-         .Edge("v_start", "rej_mid", "other")
-         .Edge("v_scan", "v_scan", allowedList)
-         .Edge("v_scan", "chk_start", "#")
-         .Edge("v_scan", "rej_mid", "other");
+        if (tmDirection == TmScanDirection.FromRight)
+        {
+            b.StartNode("v_start", "L")
+             .Node("v_scan", "L")
+             .Node("v_to_chk", "R_#")
+             .Edge("v_start", "v_scan", allowedList)
+             .Edge("v_start", "v_to_chk", "#")
+             .Edge("v_start", "rej_mid", "other")
+             .Edge("v_scan", "v_scan", allowedList)
+             .Edge("v_scan", "v_to_chk", "#")
+             .Edge("v_scan", "rej_mid", "other")
+             .Edge("v_to_chk", "chk_start", "*");
+        }
+        else
+        {
+            b.StartNode("v_start", "L_# R")
+             .Node("v_scan", "R")
+             .Edge("v_start", "v_scan", allowedList)
+             .Edge("v_start", "chk_start", "#")
+             .Edge("v_start", "rej_mid", "other")
+             .Edge("v_scan", "v_scan", allowedList)
+             .Edge("v_scan", "chk_start", "#")
+             .Edge("v_scan", "rej_mid", "other");
+        }
 
         AddTwoSymbolMarkCheckSubgraph(
             b, "chk", spec.Symbol1, m1, spec.Symbol2, m2,
@@ -1933,9 +2055,11 @@ public static class ParametricLanguageCompiler
         string name,
         char[] blockSyms,
         IReadOnlyList<NormalizedBranch> branches,
-        IReadOnlyList<char> alphabet)
+        IReadOnlyList<char> alphabet,
+        TmScanDirection tmDirection = TmScanDirection.FromLeft)
     {
         var r = blockSyms.Length;
+        var fromRight = tmDirection == TmScanDirection.FromRight;
         var used = new HashSet<char>(alphabet) { 'y', 'n', AutomataSymbols.DefaultBlank };
         foreach (var s in blockSyms) used.Add(s);
 
@@ -1974,57 +2098,110 @@ public static class ParametricLanguageCompiler
             .Node("rej_mid", "R_# E N R");
 
         // Phase 1: Validate block order s_0* s_1* [s_2*] (and tag block 2 -> workSyms[2] if needed)
-        b.StartNode("ord_init", "L_# R");
+        var stepOp = fromRight ? "L" : "R";
+        b.StartNode("ord_init", fromRight ? "L" : "L_# R");
         for (var k = 0; k < r; k++)
         {
             var scanId = $"ord_{k}";
             if (k == 2 && needsBlock2Tag)
             {
-                b.Node("ord_2_tag", $"'{workSyms[2]}' R");
+                b.Node("ord_2_tag", $"'{workSyms[2]}' {stepOp}");
             }
             else
             {
-                b.Node(scanId, "R");
+                b.Node(scanId, stepOp);
             }
         }
 
         string TargetForBlock(int k) => (k == 2 && needsBlock2Tag) ? "ord_2_tag" : $"ord_{k}";
 
-        // Transitions from ord_init (before consuming any symbol)
-        b.Edge("ord_init", TargetForBlock(0), blockSyms[0].ToString());
-        b.Edge("ord_init", TargetForBlock(1), blockSyms[1].ToString());
-        if (r == 3 && !needsBlock2Tag)
+        if (fromRight)
         {
-            b.Edge("ord_init", TargetForBlock(2), blockSyms[2].ToString());
-        }
-        b.Edge("ord_init", "br_0_start", "#");
-        b.Edge("ord_init", "rej_mid", "other");
+            // Right-to-left block order validation: block r-1 -> ... -> block 0 -> left '#' -> br_0_start (R_#)
+            if (r == 3)
+            {
+                b.Edge("ord_init", TargetForBlock(2), blockSyms[2].ToString());
+                b.Edge("ord_init", TargetForBlock(1), blockSyms[1].ToString());
+                if (!needsBlock2Tag)
+                {
+                    b.Edge("ord_init", TargetForBlock(0), blockSyms[0].ToString());
+                }
+                b.Edge("ord_init", "br_0_start", "#");
+                b.Edge("ord_init", "rej_mid", "other");
 
-        // Transitions from block 0
-        b.Edge(TargetForBlock(0), TargetForBlock(0), blockSyms[0].ToString());
-        b.Edge(TargetForBlock(0), TargetForBlock(1), blockSyms[1].ToString());
-        if (r == 3 && !needsBlock2Tag)
-        {
-            b.Edge(TargetForBlock(0), TargetForBlock(2), blockSyms[2].ToString());
-        }
-        b.Edge(TargetForBlock(0), "br_0_start", "#");
-        b.Edge(TargetForBlock(0), "rej_mid", "other");
+                b.Edge(TargetForBlock(2), TargetForBlock(2), blockSyms[2].ToString());
+                b.Edge(TargetForBlock(2), TargetForBlock(1), blockSyms[1].ToString());
+                if (!needsBlock2Tag)
+                {
+                    b.Edge(TargetForBlock(2), TargetForBlock(0), blockSyms[0].ToString());
+                }
+                b.Edge(TargetForBlock(2), "br_0_start", "#");
+                b.Edge(TargetForBlock(2), "rej_mid", "other");
 
-        // Transitions from block 1
-        b.Edge(TargetForBlock(1), TargetForBlock(1), blockSyms[1].ToString());
-        if (r == 3)
-        {
-            b.Edge(TargetForBlock(1), TargetForBlock(2), blockSyms[2].ToString());
-        }
-        b.Edge(TargetForBlock(1), "br_0_start", "#");
-        b.Edge(TargetForBlock(1), "rej_mid", "other");
+                b.Edge(TargetForBlock(1), TargetForBlock(1), blockSyms[1].ToString());
+                b.Edge(TargetForBlock(1), TargetForBlock(0), blockSyms[0].ToString());
+                b.Edge(TargetForBlock(1), "br_0_start", "#");
+                b.Edge(TargetForBlock(1), "rej_mid", "other");
 
-        // Transitions from block 2 (if 3 blocks)
-        if (r == 3)
+                b.Edge(TargetForBlock(0), TargetForBlock(0), blockSyms[0].ToString());
+                b.Edge(TargetForBlock(0), "br_0_start", "#");
+                b.Edge(TargetForBlock(0), "rej_mid", "other");
+            }
+            else
+            {
+                b.Edge("ord_init", TargetForBlock(1), blockSyms[1].ToString());
+                b.Edge("ord_init", TargetForBlock(0), blockSyms[0].ToString());
+                b.Edge("ord_init", "br_0_start", "#");
+                b.Edge("ord_init", "rej_mid", "other");
+
+                b.Edge(TargetForBlock(1), TargetForBlock(1), blockSyms[1].ToString());
+                b.Edge(TargetForBlock(1), TargetForBlock(0), blockSyms[0].ToString());
+                b.Edge(TargetForBlock(1), "br_0_start", "#");
+                b.Edge(TargetForBlock(1), "rej_mid", "other");
+
+                b.Edge(TargetForBlock(0), TargetForBlock(0), blockSyms[0].ToString());
+                b.Edge(TargetForBlock(0), "br_0_start", "#");
+                b.Edge(TargetForBlock(0), "rej_mid", "other");
+            }
+        }
+        else
         {
-            b.Edge(TargetForBlock(2), TargetForBlock(2), blockSyms[2].ToString());
-            b.Edge(TargetForBlock(2), "br_0_start", "#");
-            b.Edge(TargetForBlock(2), "rej_mid", "other");
+            // Transitions from ord_init (before consuming any symbol)
+            b.Edge("ord_init", TargetForBlock(0), blockSyms[0].ToString());
+            b.Edge("ord_init", TargetForBlock(1), blockSyms[1].ToString());
+            if (r == 3 && !needsBlock2Tag)
+            {
+                b.Edge("ord_init", TargetForBlock(2), blockSyms[2].ToString());
+            }
+            b.Edge("ord_init", "br_0_start", "#");
+            b.Edge("ord_init", "rej_mid", "other");
+
+            // Transitions from block 0
+            b.Edge(TargetForBlock(0), TargetForBlock(0), blockSyms[0].ToString());
+            b.Edge(TargetForBlock(0), TargetForBlock(1), blockSyms[1].ToString());
+            if (r == 3 && !needsBlock2Tag)
+            {
+                b.Edge(TargetForBlock(0), TargetForBlock(2), blockSyms[2].ToString());
+            }
+            b.Edge(TargetForBlock(0), "br_0_start", "#");
+            b.Edge(TargetForBlock(0), "rej_mid", "other");
+
+            // Transitions from block 1
+            b.Edge(TargetForBlock(1), TargetForBlock(1), blockSyms[1].ToString());
+            if (r == 3)
+            {
+                b.Edge(TargetForBlock(1), TargetForBlock(2), blockSyms[2].ToString());
+            }
+            b.Edge(TargetForBlock(1), "br_0_start", "#");
+            b.Edge(TargetForBlock(1), "rej_mid", "other");
+
+            // Transitions from block 2 (if 3 blocks)
+            if (r == 3)
+            {
+                b.Edge(TargetForBlock(2), TargetForBlock(2), blockSyms[2].ToString());
+                b.Edge(TargetForBlock(2), "br_0_start", "#");
+                b.Edge(TargetForBlock(2), "rej_mid", "other");
+            }
         }
 
         // Phase 2: Evaluate branches sequentially (OR across branches; AND within each branch)
@@ -2032,6 +2209,7 @@ public static class ParametricLanguageCompiler
         {
             var br = branches[bi];
             var branchEntry = $"br_{bi}_start";
+            var branchEntryOp = (bi == 0 && fromRight) ? "R_#" : "L_# R_#";
             var nextBranchOnFail = bi + 1 < branches.Count ? $"br_{bi}_restore_fail" : "rej_end";
             if (bi + 1 < branches.Count)
             {
@@ -2053,13 +2231,13 @@ public static class ParametricLanguageCompiler
             if (checkSteps.Count == 0)
             {
                 // Empty check list = tautology after order check -> accept!
-                b.Node(branchEntry, "L_# R_#")
+                b.Node(branchEntry, branchEntryOp)
                  .Edge(branchEntry, "acc_end", "*");
                 continue;
             }
 
             // Route branchEntry to first check
-            b.Node(branchEntry, "L_# R_#")
+            b.Node(branchEntry, branchEntryOp)
              .Edge(branchEntry, $"br_{bi}_c0_start", "*");
 
             for (var si = 0; si < checkSteps.Count; si++)
