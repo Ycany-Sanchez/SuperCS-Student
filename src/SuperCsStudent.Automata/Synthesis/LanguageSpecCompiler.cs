@@ -62,7 +62,8 @@ public static class LanguageSpecCompiler
     public static LanguageSpecCompilationResult Compile(
         string specification,
         LanguageSpecMode mode = LanguageSpecMode.Auto,
-        IEnumerable<char>? alphabet = null)
+        IEnumerable<char>? alphabet = null,
+        TmScanDirection tmDirection = TmScanDirection.FromLeft)
     {
         if (string.IsNullOrWhiteSpace(specification))
         {
@@ -73,22 +74,22 @@ public static class LanguageSpecCompiler
 
         if (mode == LanguageSpecMode.Parametric)
         {
-            return TryCompileParametric(trimmed, alphabet)
+            return TryCompileParametric(trimmed, alphabet, tmDirection)
                 ?? throw new FormatException($"Unrecognized parametric specification: '{trimmed}'.");
         }
 
         if (mode == LanguageSpecMode.Constraint)
         {
-            return CompileConstraint(trimmed, alphabet);
+            return CompileConstraint(trimmed, alphabet, tmDirection);
         }
 
         if (mode == LanguageSpecMode.Regex)
         {
-            return CompileRegex(trimmed, alphabet);
+            return CompileRegex(trimmed, alphabet, tmDirection);
         }
 
         // Auto-detection: Parametric -> Constraint -> Regex
-        var parametric = TryCompileParametric(trimmed, alphabet);
+        var parametric = TryCompileParametric(trimmed, alphabet, tmDirection);
         if (parametric is not null)
         {
             return parametric;
@@ -96,18 +97,21 @@ public static class LanguageSpecCompiler
 
         if (ConstraintSignalRegex.IsMatch(trimmed))
         {
-            return CompileConstraint(trimmed, alphabet);
+            return CompileConstraint(trimmed, alphabet, tmDirection);
         }
 
-        return CompileRegex(trimmed, alphabet);
+        return CompileRegex(trimmed, alphabet, tmDirection);
     }
 
-    public static LanguageSpecCompilationResult CompileRegex(string pattern, IEnumerable<char>? alphabet = null)
+    public static LanguageSpecCompilationResult CompileRegex(
+        string pattern,
+        IEnumerable<char>? alphabet = null,
+        TmScanDirection tmDirection = TmScanDirection.FromLeft)
     {
         var compiled = RegexCompiler.Compile(pattern, alphabet);
         var minDfa = compiled.MinimalDfa;
         var rg = RegularGrammarConverter.DfaToRegularGrammar(minDfa);
-        var schema = DfaToDecidableTmSchema(minDfa, $"Decider for /{pattern}/");
+        var schema = DfaToDecidableTmSchema(minDfa, $"Decider for /{pattern}/", tmDirection);
         var compiledTm = TmSchemaCompiler.Compile(schema);
 
         return new LanguageSpecCompilationResult(
@@ -125,12 +129,15 @@ public static class LanguageSpecCompiler
             SuggestedTests: GenerateDfaSuggestedTests(minDfa));
     }
 
-    public static LanguageSpecCompilationResult CompileConstraint(string constraintSpec, IEnumerable<char>? alphabet = null)
+    public static LanguageSpecCompilationResult CompileConstraint(
+        string constraintSpec,
+        IEnumerable<char>? alphabet = null,
+        TmScanDirection tmDirection = TmScanDirection.FromLeft)
     {
         var dfa = CompileConstraintToDfa(constraintSpec, alphabet);
         var nfaResult = CompileConstraintToNfa(constraintSpec, alphabet);
         var rg = RegularGrammarConverter.DfaToRegularGrammar(dfa);
-        var schema = DfaToDecidableTmSchema(dfa, $"Decider: {constraintSpec}");
+        var schema = DfaToDecidableTmSchema(dfa, $"Decider: {constraintSpec}", tmDirection);
         var compiledTm = TmSchemaCompiler.Compile(schema);
 
         var desc = nfaResult.RequiredDeterminization
@@ -248,13 +255,39 @@ public static class LanguageSpecCompiler
         return dfa.Minimize();
     }
 
-    /// <summary>
-    /// Converts any DFA into a clean decidable Turing machine schema (> L_# R ... R_# E Y R / E N R)
-    /// that halts with #y# on accepted strings and #n# on rejected strings.
-    /// </summary>
-    public static TmSchema DfaToDecidableTmSchema(Dfa dfa, string? name = null)
+    private static Dfa ReverseDfa(Dfa dfa)
     {
-        var min = dfa.Minimize().Complete();
+        const string revStart = "__rev_start";
+        var transitions = new List<NfaTransition>();
+        foreach (var acc in dfa.AcceptStates)
+        {
+            transitions.Add(new NfaTransition(revStart, AutomataSymbols.Empty, acc));
+        }
+        foreach (var kv in dfa.Transitions)
+        {
+            transitions.Add(new NfaTransition(kv.Value, kv.Key.Symbol.ToString(), kv.Key.State));
+        }
+        var nfa = new Nfa(
+            states: dfa.States.Append(revStart),
+            alphabet: dfa.OrderedAlphabet,
+            transitions: transitions,
+            startState: revStart,
+            acceptStates: new[] { dfa.StartState });
+        return nfa.ToDfa().Minimize().Complete();
+    }
+
+    /// <summary>
+    /// Converts any DFA into a clean decidable Turing machine schema (> L_# R when scanning FromLeft,
+    /// or > L via the reversed DFA when scanning FromRight) that halts with #y# on accepted strings
+    /// and #n# on rejected strings.
+    /// </summary>
+    public static TmSchema DfaToDecidableTmSchema(
+        Dfa dfa,
+        string? name = null,
+        TmScanDirection direction = TmScanDirection.FromLeft)
+    {
+        var fromRight = direction == TmScanDirection.FromRight;
+        var min = fromRight ? ReverseDfa(dfa) : dfa.Minimize().Complete();
         var blank = AutomataSymbols.DefaultBlank;
         var alpha = new SortedSet<char>(min.OrderedAlphabet) { 'y', 'n' };
 
@@ -270,8 +303,8 @@ public static class LanguageSpecCompiler
             .Alphabet(alpha)
             .Blank(blank);
 
-        // Start node moves from right delimiter '#' to cell 1
-        builder.StartNode("start", "L_# R");
+        // Start node moves from right delimiter '#' to cell 1 (FromLeft: L_# R) or rightmost symbol (FromRight: L)
+        builder.StartNode("start", fromRight ? "L" : "L_# R");
 
         var needAcceptMid = false;
         var needRejectMid = false;
@@ -304,7 +337,7 @@ public static class LanguageSpecCompiler
             }
         }
 
-        // Emit edges from start node (simulating startState on cell 1)
+        // Emit edges from start node
         foreach (var group in min.OrderedAlphabet.GroupBy(a => min.Transitions[(min.StartState, a)]))
         {
             var label = string.Join(", ", group.OrderBy(c => c));
@@ -322,12 +355,13 @@ public static class LanguageSpecCompiler
             builder.Edge("start", "reject_end", blank.ToString());
         }
 
-        // Emit intermediate R nodes for reachable non-sink DFA states
+        // Emit intermediate R (FromLeft) or L (FromRight) nodes for reachable non-sink DFA states
+        var stepOp = fromRight ? "L" : "R";
         while (queue.Count > 0)
         {
             var q = queue.Dequeue();
             var nodeId = $"s_{q}";
-            builder.Node(nodeId, "R");
+            builder.Node(nodeId, stepOp);
 
             foreach (var group in min.OrderedAlphabet.GroupBy(a => min.Transitions[(q, a)]))
             {
@@ -349,15 +383,18 @@ public static class LanguageSpecCompiler
 
         if (needAcceptMid) builder.Node("accept_mid", "R_# E Y R");
         if (needRejectMid) builder.Node("reject_mid", "R_# E N R");
-        if (needAcceptEnd) builder.Node("accept_end", "E Y R");
-        if (needRejectEnd) builder.Node("reject_end", "E N R");
+        if (needAcceptEnd) builder.Node("accept_end", fromRight ? "R_# E Y R" : "E Y R");
+        if (needRejectEnd) builder.Node("reject_end", fromRight ? "R_# E N R" : "E N R");
 
         return builder.Build();
     }
 
     // --- Parametric Non-Regular Languages & Transducers ---
 
-    private static LanguageSpecCompilationResult? TryCompileParametric(string rawSpec, IEnumerable<char>? explicitAlphabet = null)
+    private static LanguageSpecCompilationResult? TryCompileParametric(
+        string rawSpec,
+        IEnumerable<char>? explicitAlphabet = null,
+        TmScanDirection tmDirection = TmScanDirection.FromLeft)
     {
         var norm = Regex.Replace(rawSpec.Trim().ToLowerInvariant(), @"\s+", " ");
         var compact = norm.Replace(" ", string.Empty);
@@ -369,6 +406,29 @@ public static class LanguageSpecCompiler
         var generalized = ParametricLanguageCompiler.TryCompile(rawSpec, explicitAlphabet);
         if (generalized is not null)
         {
+            // When FromRight is requested for classic a^n b^n / a^2n b^n / a^n b^n c^n specs, use exact native FromRight deciders
+            if (tmDirection == TmScanDirection.FromRight)
+            {
+                var m2 = Regex.Match(compact, @"^\{?([a-z0-9])\^n([a-z0-9])\^n\}?$");
+                var m3 = Regex.Match(compact, @"^\{?([a-z0-9])\^n([a-z0-9])\^n([a-z0-9])\^n\}?$");
+                TmSchema? rightSchema = null;
+                if (m2.Success && m2.Groups[1].Value != m2.Groups[2].Value)
+                {
+                    rightSchema = BuildAnBnSchema(m2.Groups[1].Value[0], m2.Groups[2].Value[0], TmScanDirection.FromRight);
+                }
+                else if (m3.Success && m3.Groups[1].Value != m3.Groups[2].Value && m3.Groups[2].Value != m3.Groups[3].Value && m3.Groups[1].Value != m3.Groups[3].Value)
+                {
+                    rightSchema = BuildAnBnCnSchema(m3.Groups[1].Value[0], m3.Groups[2].Value[0], m3.Groups[3].Value[0], TmScanDirection.FromRight);
+                }
+                if (rightSchema is not null)
+                {
+                    return generalized with
+                    {
+                        TmSchema = rightSchema,
+                        CompiledTm = TmSchemaCompiler.Compile(rightSchema)
+                    };
+                }
+            }
             return generalized;
         }
 
@@ -379,7 +439,7 @@ public static class LanguageSpecCompiler
             var s1 = mTriples.Success ? mTriples.Groups[1].Value[0] : 'a';
             var s2 = mTriples.Success ? mTriples.Groups[2].Value[0] : 'b';
             var s3 = mTriples.Success ? mTriples.Groups[3].Value[0] : 'c';
-            var schema = BuildAnBnCnSchema(s1, s2, s3);
+            var schema = BuildAnBnCnSchema(s1, s2, s3, tmDirection);
             return BuildParametricResult(rawSpec, LanguageClass.ContextSensitive,
                 $"L = {{ {s1}ⁿ{s2}ⁿ{s3}ⁿ | n ≥ 0 }}",
                 $"Context-sensitive language decided by marking matching triples ({s1}, {s2}, {s3}).",
@@ -443,7 +503,7 @@ public static class LanguageSpecCompiler
             var cfg = Cfg.ParseFromText($"S -> {s1}S{s2} | e");
             var pda = PushdownAutomaton.ParseTransitions(
                 $"start: s\naccept: f\n((s, {s1}, e), (s, {s1}))\n((s, e, e), (f, e))\n((f, {s2}, {s1}), (f, e))");
-            var schema = BuildAnBnSchema(s1, s2);
+            var schema = BuildAnBnSchema(s1, s2, tmDirection);
             return BuildParametricResult(rawSpec, LanguageClass.ContextFree,
                 $"L = {{ {s1}ⁿ{s2}ⁿ | n ≥ 0 }}",
                 $"Classic context-free language decided by stripping matching outer ({s1}, {s2}) pairs via R_# S_L.",
@@ -461,7 +521,7 @@ public static class LanguageSpecCompiler
             pdaLines.Add("((s, e, e), (f, e))");
             foreach (var c in syms) pdaLines.Add($"((f, {c}, {c}), (f, e))");
             var pda = PushdownAutomaton.ParseTransitions(string.Join('\n', pdaLines));
-            var schema = BuildPalindromeSchema(evenOnly: true, symbols: syms);
+            var schema = BuildPalindromeSchema(evenOnly: true, symbols: syms, direction: tmDirection);
             return BuildParametricResult(rawSpec, LanguageClass.ContextFree,
                 $"Even Palindromes {{ w wᴿ | w ∈ {{{string.Join(", ", syms)}}}* }}",
                 "Even-length palindromes decided by peeling matching outer symbols with R_# S_L.",
@@ -480,7 +540,7 @@ public static class LanguageSpecCompiler
             foreach (var c in syms) pdaLines.Add($"((s, {c}, e), (f, e))");
             foreach (var c in syms) pdaLines.Add($"((f, {c}, {c}), (f, e))");
             var pda = PushdownAutomaton.ParseTransitions(string.Join('\n', pdaLines));
-            var schema = BuildPalindromeSchema(evenOnly: false, symbols: syms);
+            var schema = BuildPalindromeSchema(evenOnly: false, symbols: syms, direction: tmDirection);
             return BuildParametricResult(rawSpec, LanguageClass.ContextFree,
                 $"Palindromes {{ w ∈ {{{string.Join(", ", syms)}}}* | w = wᴿ }}",
                 "Palindromes of any length decided by peeling outer matching characters via # R_# S_L.",
@@ -537,7 +597,7 @@ public static class LanguageSpecCompiler
         {
             var s1 = mInv.Success ? mInv.Groups[1].Value[0] : (customAlpha is { Count: >= 2 } ? customAlpha[0] : 'a');
             var s2 = mInv.Success ? mInv.Groups[2].Value[0] : (customAlpha is { Count: >= 2 } ? customAlpha[1] : 'b');
-            var schema = BuildInvertABSchema(s1, s2);
+            var schema = BuildInvertABSchema(s1, s2, tmDirection);
             return BuildParametricResult(rawSpec, LanguageClass.Transducer,
                 $"Invert {s1} ↔ {s2} Transducer",
                 $"Replaces every '{s1}' with '{s2}' and every '{s2}' with '{s1}' across the tape.",
@@ -657,8 +717,32 @@ public static class LanguageSpecCompiler
         return '$';
     }
 
-    public static TmSchema BuildAnBnSchema(char s1 = 'a', char s2 = 'b') =>
-        new TmSchemaBuilder($"Decider for {s1}^n {s2}^n")
+    public static TmSchema BuildAnBnSchema(
+        char s1 = 'a',
+        char s2 = 'b',
+        TmScanDirection direction = TmScanDirection.FromLeft)
+    {
+        if (direction == TmScanDirection.FromRight)
+        {
+            return new TmSchemaBuilder($"Decider for {s1}^n {s2}^n")
+                .Alphabet(s1, s2, 'y', 'n')
+                .StartNode("start", "L")
+                .Node("erase_b", "# L_# R")
+                .Node("peel_a", "# R_# S_L")
+                .Node("acc_empty", "R Y R")
+                .Node("rej_mid", "R_# E N R")
+                .Node("rej_zero", "N R")
+                .Edge("start", "acc_empty", "#")
+                .Edge("start", "erase_b", s2.ToString())
+                .Edge("start", "rej_mid", s1.ToString())
+                .Edge("erase_b", "peel_a", s1.ToString())
+                .Edge("erase_b", "rej_zero", "#")
+                .Edge("erase_b", "rej_mid", s2.ToString())
+                .Edge("peel_a", "start", "*")
+                .Build();
+        }
+
+        return new TmSchemaBuilder($"Decider for {s1}^n {s2}^n")
             .Alphabet(s1, s2, 'y', 'n')
             .StartNode("start", "L_# R")
             .Node("peel_a", "# R_# S_L")
@@ -677,6 +761,7 @@ public static class LanguageSpecCompiler
             .Edge("check_b", "rej_zero", "#")
             .Edge("erase_b", "start", "*")
             .Build();
+    }
 
     public static TmSchema BuildA2nBnSchema(char s1 = 'a', char s2 = 'b') =>
         new TmSchemaBuilder($"Decider for {s1}^2n {s2}^n")
@@ -706,12 +791,42 @@ public static class LanguageSpecCompiler
             .Edge("erase_b", "start", "*")
             .Build();
 
-    public static TmSchema BuildPalindromeSchema(bool evenOnly = false, IEnumerable<char>? symbols = null)
+    public static TmSchema BuildPalindromeSchema(
+        bool evenOnly = false,
+        IEnumerable<char>? symbols = null,
+        TmScanDirection direction = TmScanDirection.FromLeft)
     {
         var syms = symbols?.Where(c => c != AutomataSymbols.DefaultBlank).Distinct().OrderBy(c => c).ToList();
         if (syms is null || syms.Count < 2) syms = new List<char> { 'a', 'b' };
 
         var alpha = new SortedSet<char>(syms) { 'y', 'n' };
+
+        if (direction == TmScanDirection.FromRight)
+        {
+            var br = new TmSchemaBuilder(evenOnly ? "Even Palindrome Decider" : "Palindrome Decider")
+                .Alphabet(alpha)
+                .StartNode("start", "L")
+                .Node("erase_first", "# R_# S_L")
+                .Node("acc_empty", "R Y R")
+                .Node("mid_single", evenOnly ? "N R" : "Y R")
+                .Node("rej_mid", "R_# E N R")
+                .Edge("start", "acc_empty", "#")
+                .Edge("erase_first", "start", "*");
+
+            foreach (var c in syms)
+            {
+                var peelId = $"peel_{c}";
+                var others = string.Join(", ", syms.Where(o => o != c));
+                br.Node(peelId, "# L_# R")
+                  .Edge("start", peelId, c.ToString())
+                  .Edge(peelId, "erase_first", c.ToString())
+                  .Edge(peelId, "mid_single", "#")
+                  .Edge(peelId, "rej_mid", others);
+            }
+
+            return br.Build();
+        }
+
         var b = new TmSchemaBuilder(evenOnly ? "Even Palindrome Decider" : "Palindrome Decider")
             .Alphabet(alpha)
             .StartNode("start", "L_# R")
@@ -739,11 +854,60 @@ public static class LanguageSpecCompiler
         return b.Build();
     }
 
-    public static TmSchema BuildAnBnCnSchema(char s1 = 'a', char s2 = 'b', char s3 = 'c')
+    public static TmSchema BuildAnBnCnSchema(
+        char s1 = 'a',
+        char s2 = 'b',
+        char s3 = 'c',
+        TmScanDirection direction = TmScanDirection.FromLeft)
     {
         var m1 = PickMarker('X', s1, s2, s3, 'y', 'n');
         var m2 = PickMarker('Q', s1, s2, s3, 'y', 'n', m1);
         var m3 = PickMarker('Z', s1, s2, s3, 'y', 'n', m1, m2);
+
+        if (direction == TmScanDirection.FromRight)
+        {
+            return new TmSchemaBuilder($"Decider for {s1}^n {s2}^n {s3}^n")
+                .Alphabet(s1, s2, s3, m1, m2, m3, 'y', 'n')
+                .StartNode("start", "L")
+                .Node("mark_c", m3.ToString())
+                .Node("find_b", "L")
+                .Node("mark_b", m2.ToString())
+                .Node("find_a", "L")
+                .Node("mark_a", m1.ToString())
+                .Node("back", "R_# L")
+                .Node("skip_z", "L")
+                .Node("verify_q", "L")
+                .Node("verify_x", "L")
+                .Node("acc_empty", "R Y R")
+                .Node("acc_end", "R_# E Y R")
+                .Node("rej_mid", "R_# E N R")
+                .Edge("start", "acc_empty", "#")
+                .Edge("start", "mark_c", s3.ToString())
+                .Edge("start", "rej_mid", "other")
+                .Edge("mark_c", "find_b", "*")
+                .Edge("find_b", "find_b", $"{s3}, {m2}")
+                .Edge("find_b", "mark_b", s2.ToString())
+                .Edge("find_b", "rej_mid", "other")
+                .Edge("mark_b", "find_a", "*")
+                .Edge("find_a", "find_a", $"{s2}, {m1}")
+                .Edge("find_a", "mark_a", s1.ToString())
+                .Edge("find_a", "rej_mid", "other")
+                .Edge("mark_a", "back", "*")
+                .Edge("back", "skip_z", m3.ToString())
+                .Edge("back", "rej_mid", "other")
+                .Edge("skip_z", "skip_z", m3.ToString())
+                .Edge("skip_z", "mark_c", s3.ToString())
+                .Edge("skip_z", "verify_q", m2.ToString())
+                .Edge("skip_z", "rej_mid", "other")
+                .Edge("verify_q", "verify_q", m2.ToString())
+                .Edge("verify_q", "verify_x", m1.ToString())
+                .Edge("verify_q", "rej_mid", "other")
+                .Edge("verify_x", "verify_x", m1.ToString())
+                .Edge("verify_x", "acc_end", "#")
+                .Edge("verify_x", "rej_mid", "other")
+                .Build();
+        }
+
         return new TmSchemaBuilder($"Decider for {s1}^n {s2}^n {s3}^n")
             .Alphabet(s1, s2, s3, m1, m2, m3, 'y', 'n')
             .StartNode("start", "L_# R")
@@ -973,8 +1137,28 @@ public static class LanguageSpecCompiler
             .Build();
     }
 
-    public static TmSchema BuildInvertABSchema(char s1 = 'a', char s2 = 'b') =>
-        new TmSchemaBuilder($"Invert {s1} and {s2}")
+    public static TmSchema BuildInvertABSchema(
+        char s1 = 'a',
+        char s2 = 'b',
+        TmScanDirection direction = TmScanDirection.FromLeft)
+    {
+        if (direction == TmScanDirection.FromRight)
+        {
+            return new TmSchemaBuilder($"Invert {s1} and {s2}")
+                .Alphabet(s1, s2)
+                .StartNode("start", "L")
+                .Node("write_b", s2.ToString())
+                .Node("write_a", s1.ToString())
+                .Node("done", "R_#")
+                .Edge("start", "write_b", s1.ToString())
+                .Edge("start", "write_a", s2.ToString())
+                .Edge("start", "done", "#")
+                .Edge("write_b", "start", "*")
+                .Edge("write_a", "start", "*")
+                .Build();
+        }
+
+        return new TmSchemaBuilder($"Invert {s1} and {s2}")
             .Alphabet(s1, s2)
             .StartNode("rewind", "L_#")
             .Node("step", "R")
@@ -986,6 +1170,7 @@ public static class LanguageSpecCompiler
             .Edge("write_b", "step", "*")
             .Edge("write_a", "step", "*")
             .Build();
+    }
 
     public static TmSchema BuildShiftLeftSchema(IEnumerable<char>? symbols = null)
     {

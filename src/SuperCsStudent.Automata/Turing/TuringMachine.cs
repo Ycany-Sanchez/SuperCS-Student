@@ -19,6 +19,14 @@ public enum HeadStartMode
     FirstSymbol
 }
 
+public enum TmScanDirection
+{
+    /// <summary>Start from left end of input (&gt; L_# R), scanning left-to-right.</summary>
+    FromLeft,
+    /// <summary>Start from right end of input (&gt; L), scanning right-to-left.</summary>
+    FromRight
+}
+
 public enum TmHaltReason
 {
     Running,

@@ -1641,8 +1641,27 @@
                             <span class="bp-pill bp-pill-accent font-mono">@tapeInfo.StateLabel</span>
                             <span class="font-medium truncate">@tapeInfo.Summary</span>
                         </div>
-                        <div class="flex items-center gap-2.5 shrink-0">
+                        <div class="flex items-center gap-2.5 flex-wrap shrink-0">
                             <span class="font-mono text-[11px] tnum" style="color: var(--muted);">Head cell: @tapeInfo.HeadIndex</span>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[11px] font-medium" style="color: var(--muted);">Start</span>
+                                <div class="bp-seg" role="group" aria-label="Turing machine computation start direction">
+                                    <button type="button"
+                                            class="bp-seg-btn !h-6 !px-2 font-mono !text-[11px]"
+                                            data-active="@(_tmScanDirection == TmScanDirection.FromLeft ? "true" : "false")"
+                                            title="Start computation from left of input (&gt; L_# R)"
+                                            @onclick="() => SetTmScanDirection(TmScanDirection.FromLeft)">
+                                        Left (&gt; L<sub>#</sub>R)
+                                    </button>
+                                    <button type="button"
+                                            class="bp-seg-btn !h-6 !px-2 font-mono !text-[11px]"
+                                            data-active="@(_tmScanDirection == TmScanDirection.FromRight ? "true" : "false")"
+                                            title="Start computation from right of input (&gt; L)"
+                                            @onclick="() => SetTmScanDirection(TmScanDirection.FromRight)">
+                                        Right (&gt; L)
+                                    </button>
+                                </div>
+                            </div>
                             <div class="bp-seg" role="group" aria-label="Turing machine trace granularity">
                                 <button type="button"
                                         class="bp-seg-btn !h-6 !text-[11px]"
@@ -2070,6 +2089,7 @@
     private string _tmInput = "aabb";
     private IReadOnlyList<string> _tmSampleInputs = ["aabb", "ab", "e", "aab", "abb"];
     private HeadStartMode _tmHeadStart = HeadStartMode.RightBlank;
+    private TmScanDirection _tmScanDirection = TmScanDirection.FromLeft;
     private bool _tmMicroMode;
     private string _tmRightTab = "trace";
     private string? _tmError;
@@ -3565,7 +3585,8 @@
 
         if (!string.IsNullOrWhiteSpace(ex.PresetKey) && AutomataPresets.ByKey.TryGetValue(ex.PresetKey, out var preset))
         {
-            _tmDslText = preset.TmSchemaText ?? _tmDslText;
+            var presetSchema = BuildPresetTmSchemaForDirection(ex.PresetKey, _tmScanDirection);
+            _tmDslText = presetSchema?.ToDslText() ?? preset.TmSchemaText ?? _tmDslText;
             _tmInput = preset.DefaultInput;
             _tmSampleInputs = preset.SampleInputs;
             _tmSynthSpec = string.Empty;
@@ -3574,7 +3595,7 @@
         }
         else if (!string.IsNullOrWhiteSpace(ex.SynthSpec))
         {
-            var compiled = LanguageSpecCompiler.Compile(ex.SynthSpec, LanguageSpecMode.Auto);
+            var compiled = LanguageSpecCompiler.Compile(ex.SynthSpec, LanguageSpecMode.Auto, tmDirection: _tmScanDirection);
             _tmDslText = compiled.TmSchema.ToDslText();
             _tmHeadStart = compiled.TmSchema.HeadStart;
             _tmSynthSpec = ex.SynthSpec;
@@ -3635,7 +3656,7 @@
         {
             _tmSynthError = null;
             var alpha = ParseAlphabetInput(_tmSynthAlphabet);
-            var compiled = LanguageSpecCompiler.Compile(_tmSynthSpec, LanguageSpecMode.Auto, alpha);
+            var compiled = LanguageSpecCompiler.Compile(_tmSynthSpec, LanguageSpecMode.Auto, alpha, _tmScanDirection);
 
             CancelDebounce(ref _tmDebounceCts);
             _tmDslText = compiled.TmSchema.ToDslText();
@@ -3699,6 +3720,67 @@
             RunTmTrace();
         }
     }
+
+    private void SetTmScanDirection(TmScanDirection direction)
+    {
+        if (_tmScanDirection == direction) return;
+        _tmScanDirection = direction;
+        CancelDebounce(ref _tmDebounceCts);
+
+        try
+        {
+            _tmError = null;
+            if (!string.IsNullOrWhiteSpace(_tmSynthSpec))
+            {
+                var alpha = ParseAlphabetInput(_tmSynthAlphabet);
+                var compiled = LanguageSpecCompiler.Compile(_tmSynthSpec, LanguageSpecMode.Auto, alpha, _tmScanDirection);
+                _tmDslText = compiled.TmSchema.ToDslText();
+                _tmHeadStart = compiled.TmSchema.HeadStart;
+                CompileAndRunTmDsl();
+                return;
+            }
+
+            var ex = TmExamples.FirstOrDefault(x => x.Key == _tmExampleKey);
+            if (ex is not null && !string.IsNullOrWhiteSpace(ex.PresetKey))
+            {
+                var presetSchema = BuildPresetTmSchemaForDirection(ex.PresetKey, _tmScanDirection);
+                if (presetSchema is not null)
+                {
+                    _tmDslText = presetSchema.ToDslText();
+                    CompileAndRunTmDsl();
+                    return;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(_tmDslText))
+            {
+                var parsed = TmSchemaParser.Parse(_tmDslText, "Turing Machine Schema");
+                _tmDslText = parsed.WithStartDirection(_tmScanDirection).ToDslText();
+                CompileAndRunTmDsl();
+            }
+        }
+        catch (Exception ex)
+        {
+            _tmError = ex.Message;
+        }
+    }
+
+    private static TmSchema? BuildPresetTmSchemaForDirection(string presetKey, TmScanDirection direction) => presetKey switch
+    {
+        "tm-palindrome" => LanguageSpecCompiler.BuildPalindromeSchema(false, new[] { 'a', 'b' }, direction),
+        "tm-anbn" => LanguageSpecCompiler.BuildAnBnSchema('a', 'b', direction),
+        "tm-anbncn" => LanguageSpecCompiler.BuildAnBnCnSchema('a', 'b', 'c', direction),
+        "tm-invert" => LanguageSpecCompiler.BuildInvertABSchema('a', 'b', direction),
+        "tm-abstar" => LanguageSpecCompiler.DfaToDecidableTmSchema(
+            RegexCompiler.CompileToMinimalDfa("a*b*a*", new[] { 'a', 'b' }),
+            "Decider for a*b*a*",
+            direction),
+        "tm-starts-a" => LanguageSpecCompiler.DfaToDecidableTmSchema(
+            LanguageSpecCompiler.CompileConstraintToDfa("starts with a", new[] { 'a', 'b' }),
+            "Decider for starts with a",
+            direction),
+        _ => null
+    };
 
     private void SwitchTmGranularity(bool micro)
     {

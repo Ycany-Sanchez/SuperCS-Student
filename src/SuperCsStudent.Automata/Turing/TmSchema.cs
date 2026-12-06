@@ -218,6 +218,59 @@ public sealed class TmSchema
         }
         return sb.ToString().TrimEnd();
     }
+
+    /// <summary>
+    /// Returns a copy of this schema whose start node entry operation is set to
+    /// <c>L_# R</c> (FromLeft) or <c>L</c> (FromRight) for custom DSL editing.
+    /// </summary>
+    public TmSchema WithStartDirection(TmScanDirection direction)
+    {
+        var updatedNodes = Nodes.Select(n =>
+        {
+            if (!string.Equals(n.Id, StartNodeId, StringComparison.Ordinal))
+            {
+                return n;
+            }
+
+            var ops = n.Operations.ToList();
+            if (direction == TmScanDirection.FromRight)
+            {
+                if (ops.Count >= 2 && ops[0] == $"L_{BlankSymbol}" && ops[1] == "R")
+                {
+                    ops.RemoveRange(0, 2);
+                    ops.Insert(0, "L");
+                }
+                else if (ops.Count >= 1 && ops[0] == $"L_{BlankSymbol}")
+                {
+                    ops[0] = "L";
+                }
+                else if (ops.Count == 0 || ops[0] != "L")
+                {
+                    ops.Insert(0, "L");
+                }
+            }
+            else
+            {
+                if (ops.Count >= 2 && ops[0] == $"L_{BlankSymbol}" && ops[1] == "R")
+                {
+                    // already FromLeft
+                }
+                else if (ops.Count >= 1 && ops[0] == "L")
+                {
+                    ops.RemoveAt(0);
+                    ops.InsertRange(0, new[] { $"L_{BlankSymbol}", "R" });
+                }
+                else
+                {
+                    ops.InsertRange(0, new[] { $"L_{BlankSymbol}", "R" });
+                }
+            }
+
+            return new TmSchemaNode(n.Id, string.Join(" ", ops), ops);
+        }).ToList();
+
+        return new TmSchema(Name, updatedNodes, Edges, StartNodeId, TapeAlphabet, BlankSymbol, HeadStart);
+    }
 }
 
 /// <summary>

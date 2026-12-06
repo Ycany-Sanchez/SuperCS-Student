@@ -208,4 +208,72 @@ public class TuringMachineTests
         Assert.False(res.HaltedNormally);
         Assert.Equal(TmHaltReason.SteppedOffLeft, res.HaltReason);
     }
+
+    [Fact]
+    public void TmSchema_FromRightDirection_StartsWithLAndMatchesFromLeftDecisions()
+    {
+        // 1. Regular DFA-based deciders (starts with a, ends with ab, contains aba)
+        foreach (var spec in new[] { "starts with a", "ends with ab", "contains aba" })
+        {
+            var left = LanguageSpecCompiler.Compile(spec, LanguageSpecMode.Auto, tmDirection: TmScanDirection.FromLeft);
+            var right = LanguageSpecCompiler.Compile(spec, LanguageSpecMode.Auto, tmDirection: TmScanDirection.FromRight);
+
+            var leftStart = left.TmSchema.Nodes.Single(n => n.Id == left.TmSchema.StartNodeId);
+            var rightStart = right.TmSchema.Nodes.Single(n => n.Id == right.TmSchema.StartNodeId);
+            Assert.Equal("L_# R", leftStart.Label);
+            Assert.Equal("L", rightStart.Label);
+
+            var compiledLeft = TmSchemaCompiler.Compile(left.TmSchema);
+            var compiledRight = TmSchemaCompiler.Compile(right.TmSchema);
+
+            foreach (var w in new[] { "e", "a", "b", "ab", "ba", "aba", "baba", "aab", "bba" })
+            {
+                var rLeft = compiledLeft.Trace(w);
+                var rRight = compiledRight.Trace(w);
+                Assert.True(rRight.HaltedNormally, $"Right-start TM failed to halt on '{w}' for '{spec}'");
+                Assert.Equal(rLeft.AcceptedDecision, rRight.AcceptedDecision);
+            }
+        }
+
+        // 2. a^n b^n from right (> L)
+        var anbnRight = LanguageSpecCompiler.BuildAnBnSchema('a', 'b', TmScanDirection.FromRight);
+        Assert.Equal("L", anbnRight.Nodes.Single(n => n.Id == anbnRight.StartNodeId).Label);
+        var anbnCompiled = TmSchemaCompiler.Compile(anbnRight);
+        foreach (var good in new[] { "e", "ab", "aabb", "aaabbb" })
+            Assert.Equal(true, anbnCompiled.Trace(good).AcceptedDecision);
+        foreach (var bad in new[] { "a", "b", "ba", "aab", "abb" })
+            Assert.Equal(false, anbnCompiled.Trace(bad).AcceptedDecision);
+
+        // 3. Palindromes from right (> L)
+        var palRight = LanguageSpecCompiler.BuildPalindromeSchema(false, new[] { 'a', 'b' }, TmScanDirection.FromRight);
+        Assert.Equal("L", palRight.Nodes.Single(n => n.Id == palRight.StartNodeId).Label);
+        var palCompiled = TmSchemaCompiler.Compile(palRight);
+        foreach (var good in new[] { "e", "a", "b", "aba", "abba" })
+            Assert.Equal(true, palCompiled.Trace(good).AcceptedDecision);
+        foreach (var bad in new[] { "ab", "ba", "abaa", "aab" })
+            Assert.Equal(false, palCompiled.Trace(bad).AcceptedDecision);
+
+        // 4. a^n b^n c^n from right (> L)
+        var anbncnRight = LanguageSpecCompiler.BuildAnBnCnSchema('a', 'b', 'c', TmScanDirection.FromRight);
+        Assert.Equal("L", anbncnRight.Nodes.Single(n => n.Id == anbncnRight.StartNodeId).Label);
+        var anbncnCompiled = TmSchemaCompiler.Compile(anbncnRight);
+        foreach (var good in new[] { "e", "abc", "aabbcc" })
+            Assert.Equal(true, anbncnCompiled.Trace(good).AcceptedDecision);
+        foreach (var bad in new[] { "a", "b", "c", "ab", "aabbc", "abcc", "acb" })
+            Assert.Equal(false, anbncnCompiled.Trace(bad).AcceptedDecision);
+
+        // 5. Invert a <-> b transducer from right (> L)
+        var invRight = LanguageSpecCompiler.BuildInvertABSchema('a', 'b', TmScanDirection.FromRight);
+        Assert.Equal("L", invRight.Nodes.Single(n => n.Id == invRight.StartNodeId).Label);
+        var invCompiled = TmSchemaCompiler.Compile(invRight);
+        Assert.Equal("bba", invCompiled.Trace("aab").OutputContent);
+        Assert.Equal("", invCompiled.Trace("e").OutputContent);
+
+        // 6. Custom schema WithStartDirection helper swaps L_# R <-> L cleanly
+        var customLeft = TmSchemaParser.Parse("> start: L_# R\nacc: Y R\nstart -> acc : *", "Custom");
+        var customRight = customLeft.WithStartDirection(TmScanDirection.FromRight);
+        Assert.Equal("L", customRight.Nodes.Single(n => n.Id == customRight.StartNodeId).Label);
+        var backToLeft = customRight.WithStartDirection(TmScanDirection.FromLeft);
+        Assert.Equal("L_# R", backToLeft.Nodes.Single(n => n.Id == backToLeft.StartNodeId).Label);
+    }
 }
