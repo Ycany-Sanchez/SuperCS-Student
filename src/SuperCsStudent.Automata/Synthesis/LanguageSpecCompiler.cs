@@ -524,16 +524,16 @@ public static class LanguageSpecCompiler
                 cfg, pda, schema);
         }
 
-        // 8. balanced ()
-        if (norm is "balanced ()" or "balanced parens" or "balanced parentheses" or "dyck")
+        // 8. balanced (), [], {}
+        if (norm is "balanced ()" or "balanced parens" or "balanced parentheses" or "balanced brackets" or "balanced ()[]{}" or "balanced {[]}" or "dyck")
         {
-            var cfg = Cfg.ParseFromText("S -> (S) | SS | e");
+            var cfg = Cfg.ParseFromText("S -> (S) | [S] | {S} | SS | e");
             var pda = PushdownAutomaton.ParseTransitions(
-                "start: s\naccept: s\n((s, (, e), (s, ()) \n((s, ), (), (s, e))");
+                "start: s\naccept: s\n((s, (, e), (s, ()) \n((s, ), (), (s, e))\n((s, [, e), (s, [)) \n((s, ], [), (s, e))\n((s, {, e), (s, {)) \n((s, }, {), (s, e))");
             var schema = BuildBalancedParensSchema();
             return BuildParametricResult(rawSpec, LanguageClass.ContextFree,
                 "Balanced Parentheses",
-                "Dyck language of properly nested parentheses over {(, )}.",
+                "Dyck language of properly nested brackets over {(, ), [, ], {, }}.",
                 cfg, pda, schema);
         }
 
@@ -1013,11 +1013,15 @@ public static class LanguageSpecCompiler
 
     public static TmSchema BuildBalancedParensSchema() =>
         new TmSchemaBuilder("Balanced Parentheses Decider")
-            .Alphabet('(', ')', 'X', 'y', 'n')
+            .Alphabet('(', ')', '[', ']', '{', '}', 'X', 'y', 'n')
             .StartNode("start", "L_# R")
             .Node("scan_r", "R")
-            .Node("mark_r", "X")
-            .Node("find_l", "L")
+            .Node("mark_p", "X")
+            .Node("find_p", "L")
+            .Node("mark_b", "X")
+            .Node("find_b", "L")
+            .Node("mark_c", "X")
+            .Node("find_c", "L")
             .Node("mark_l", "X")
             .Node("verify_start", "L_# R")
             .Node("verify_loop", "R")
@@ -1025,23 +1029,32 @@ public static class LanguageSpecCompiler
             .Node("acc_end", "E Y R")
             .Node("rej_mid", "R_# E N R")
             .Edge("start", "acc_empty", "#")
-            .Edge("start", "scan_r", "(")
-            .Edge("start", "rej_mid", ")")
-            .Edge("start", "scan_r", "X")
-            .Edge("scan_r", "scan_r", "(, X")
-            .Edge("scan_r", "mark_r", ")")
+            .Edge("start", "scan_r", "(, [, {, X")
+            .Edge("start", "rej_mid", "other")
+            .Edge("scan_r", "scan_r", "(, [, {, X")
+            .Edge("scan_r", "mark_p", ")")
+            .Edge("scan_r", "mark_b", "]")
+            .Edge("scan_r", "mark_c", "}")
             .Edge("scan_r", "verify_start", "#")
-            .Edge("mark_r", "find_l", "*")
-            .Edge("find_l", "find_l", "X")
-            .Edge("find_l", "mark_l", "(")
-            .Edge("find_l", "rej_mid", "#, )")
+            .Edge("mark_p", "find_p", "*")
+            .Edge("find_p", "find_p", "X")
+            .Edge("find_p", "mark_l", "(")
+            .Edge("find_p", "rej_mid", "other")
+            .Edge("mark_b", "find_b", "*")
+            .Edge("find_b", "find_b", "X")
+            .Edge("find_b", "mark_l", "[")
+            .Edge("find_b", "rej_mid", "other")
+            .Edge("mark_c", "find_c", "*")
+            .Edge("find_c", "find_c", "X")
+            .Edge("find_c", "mark_l", "{")
+            .Edge("find_c", "rej_mid", "other")
             .Edge("mark_l", "scan_r", "*")
             .Edge("verify_start", "verify_loop", "X")
             .Edge("verify_start", "acc_end", "#")
-            .Edge("verify_start", "rej_mid", "(, )")
+            .Edge("verify_start", "rej_mid", "other")
             .Edge("verify_loop", "verify_loop", "X")
             .Edge("verify_loop", "acc_end", "#")
-            .Edge("verify_loop", "rej_mid", "(, )")
+            .Edge("verify_loop", "rej_mid", "other")
             .Build();
 
     public static TmSchema BuildEqualABSchema(char s1 = 'a', char s2 = 'b')

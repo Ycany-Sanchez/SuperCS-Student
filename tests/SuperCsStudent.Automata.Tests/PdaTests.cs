@@ -1,6 +1,8 @@
 using SuperCsStudent.Automata.Grammars;
 using SuperCsStudent.Automata.Pda;
 using SuperCsStudent.Automata.Presets;
+using SuperCsStudent.Automata.Synthesis;
+using SuperCsStudent.Automata.Turing;
 
 namespace SuperCsStudent.Automata.Tests;
 
@@ -67,14 +69,37 @@ public class PdaTests
     {
         var pda = AutomataPresets.Get("pda-parens").BuildPda!();
 
-        foreach (var good in new[] { "e", "()", "(())", "()()", "(()())" })
+        foreach (var good in new[] { "e", "()", "[]", "{}", "{[]}", "{[()]}", "()[]{}", "(())", "()()", "(()())" })
         {
             Assert.True(PdaTracer.Trace(pda, good).Accepted, $"Expected '{good}' to be accepted.");
         }
 
-        foreach (var bad in new[] { "(", ")", ")(", "(()", "())" })
+        foreach (var bad in new[] { "(", ")", "[", "]", "{", "}", ")(", "(()", "())", "([)]", "{[}]", "{[}" })
         {
             Assert.False(PdaTracer.Trace(pda, bad).Accepted, $"Expected '{bad}' to be rejected.");
+        }
+    }
+
+    [Fact]
+    public void LanguageSpecCompiler_BalancedParentheses_SupportsRoundSquareAndCurlyAcrossCfgPdaAndTm()
+    {
+        var compiled = LanguageSpecCompiler.Compile("balanced parentheses");
+        Assert.NotNull(compiled.Grammar);
+        Assert.NotNull(compiled.Pda);
+        Assert.NotNull(compiled.TmSchema);
+
+        foreach (var good in new[] { "e", "()", "[]", "{}", "{[]}", "{[()]}", "()[]{}" })
+        {
+            Assert.True(CfgParser.Parse(compiled.Grammar!, good).Accepted, $"CFG expected to accept '{good}'.");
+            Assert.True(PdaTracer.Trace(compiled.Pda!, good).Accepted, $"PDA expected to accept '{good}'.");
+            Assert.Equal(true, compiled.CompiledTm.Trace(good).AcceptedDecision);
+        }
+
+        foreach (var bad in new[] { "([)]", "{[}]", "{[}", ")(" })
+        {
+            Assert.False(CfgParser.Parse(compiled.Grammar!, bad).Accepted, $"CFG expected to reject '{bad}'.");
+            Assert.False(PdaTracer.Trace(compiled.Pda!, bad).Accepted, $"PDA expected to reject '{bad}'.");
+            Assert.Equal(false, compiled.CompiledTm.Trace(bad).AcceptedDecision);
         }
     }
 

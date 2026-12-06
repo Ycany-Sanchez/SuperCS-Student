@@ -59,7 +59,11 @@ public static class AutomataPresets
         "start: s\n" +
         "accept: s\n" +
         "((s, (, e), (s, ()) \n" +
-        "((s, ), (), (s, e))";
+        "((s, ), (), (s, e))\n" +
+        "((s, [, e), (s, [)) \n" +
+        "((s, ], [), (s, e))\n" +
+        "((s, {, e), (s, {)) \n" +
+        "((s, }, {), (s, e))";
 
     private const string CfgArithText =
         "E -> E+T | T\n" +
@@ -218,10 +222,10 @@ public static class AutomataPresets
             new(
                 Key: "pda-parens",
                 Title: "PDA: Balanced Parentheses",
-                Description: "Single-state PDA recognizing well-formed parenthesis strings over {(, )}.",
+                Description: "Single-state PDA recognizing well-formed nested brackets over {(, ), [, ], {, }}.",
                 Kind: AutomataPresetKind.PushdownAutomaton,
-                DefaultInput: "(()())",
-                SampleInputs: new[] { "e", "()", "(())", "(()())", ")(", "(()" },
+                DefaultInput: "{[()]}",
+                SampleInputs: new[] { "e", "{[]}", "{[()]}", "()[]{}", "(()())", "([)]", "{[}" },
                 PdaTransitionsText: PdaParensText,
                 BuildPda: () => PushdownAutomaton.ParseTransitions(PdaParensText)),
 

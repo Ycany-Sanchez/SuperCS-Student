@@ -1972,7 +1972,7 @@
         new("cfg-arith", "Context-Free Grammars", "Arithmetic Expressions (E, T, F)", "(x+y)+x", ["(x+y)+x", "x+y*x", "(x*y)+(y*x)", "x+", "((x)"], "Left-recursive context-free grammar for +, *, parentheses, and variables x, y.", GrammarText: "E -> E+T | T\nT -> T*F | F\nF -> (E) | x | y"),
         new("cfg-anbn", "Context-Free Grammars", "Equal aⁿbⁿ", "aabb", ["aabb", "ab", "e", "aab", "abb"], "Context-free grammar generating { aⁿbⁿ | n ≥ 0 }.", GrammarText: "S -> aSb | e"),
         new("cfg-palindrome", "Context-Free Grammars", "Palindromes (w = wᴿ)", "abba", ["abba", "aba", "a", "e", "ab", "abaa"], "Context-free grammar generating odd and even palindromes over {a, b}.", GrammarText: "S -> aSa | bSb | a | b | e"),
-        new("cfg-parens", "Context-Free Grammars", "Balanced Parentheses", "(()())", ["(()())", "(())", "()", "e", ")(", "(()"], "Dyck grammar generating balanced parenthesis strings.", GrammarText: "S -> (S) | SS | e"),
+        new("cfg-parens", "Context-Free Grammars", "Balanced Parentheses", "{[()]}", ["{[]}", "{[()]}", "()[]{}", "(()())", "e", "([)]", "{[}"], "Dyck grammar generating balanced (), [], and {} bracket strings.", GrammarText: "S -> (S) | [S] | {S} | SS | e"),
         new("cfg-more-a", "Context-Free Grammars", "More a's than b's (aⁿbᵐ, n > m)", "aab", ["aab", "aaab", "a", "ab", "abb", "e"], "Synthesized CFG for { aⁿbᵐ | n > m ≥ 0 }.", SynthSpec: "a^n b^m where n > m")
     ];
 
@@ -1980,7 +1980,7 @@
     [
         new("pda-anbn", "Pushdown Automata", "Equal aⁿbⁿ", "aabb", ["aabb", "e", "ab", "abb", "aab"], "Generalized 6-tuple PDA accepting { aⁿbⁿ | n ≥ 0 } by empty stack and final state.", PresetKey: "pda-anbn"),
         new("pda-palindrome", "Pushdown Automata", "Palindromes (Odd & Even)", "abba", ["e", "a", "aba", "abba", "ab", "abaa"], "Nondeterministic PDA accepting all palindromes over {a, b}.", PresetKey: "pda-palindrome"),
-        new("pda-parens", "Pushdown Automata", "Balanced Parentheses", "(()())", ["e", "()", "(())", "(()())", ")(", "(()"], "Single-state PDA recognizing well-formed parenthesis strings.", PresetKey: "pda-parens"),
+        new("pda-parens", "Pushdown Automata", "Balanced Parentheses", "{[()]}", ["e", "{[]}", "{[()]}", "()[]{}", "(()())", "([)]", "{[}"], "Single-state PDA recognizing well-formed (), [], and {} bracket strings.", PresetKey: "pda-parens"),
         new("pda-a2nbn", "Pushdown Automata", "Double Prefix a²ⁿbⁿ", "aaaabb", ["aaaabb", "aab", "e", "aabb", "ab", "aa"], "PDA matching two leading a's per trailing b.", SynthSpec: "a^2n b^n"),
         new("pda-more-a", "Pushdown Automata", "More a's than b's (aⁿbᵐ, n > m)", "aab", ["aab", "aaab", "a", "ab", "abb", "e"], "Synthesized PDA accepting { aⁿbᵐ | n > m ≥ 0 }.", SynthSpec: "a^n b^m where n > m")
     ];
