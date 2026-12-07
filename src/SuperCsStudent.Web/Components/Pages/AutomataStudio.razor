@@ -17,7 +17,10 @@
     @* Studio Header Bar (5 Tabs Only) *@
     <div class="px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0" style="border-bottom: 1px solid var(--border);">
         <div class="flex items-center gap-2.5 flex-wrap">
-            <h1 class="text-[15px] font-semibold tracking-tight whitespace-nowrap">Automata &amp; Formal Languages</h1>
+            <span class="w-6 h-6 rounded-full inline-flex items-center justify-center shrink-0" style="background: var(--toy-cobalt); color: var(--toy-cobalt-ink);" aria-hidden="true">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="4.5" cy="8" r="2"/><circle cx="11.5" cy="8" r="2.3"/><path d="M6.5 8h2.7"/></svg>
+            </span>
+            <h1 class="font-display text-[17px] font-bold tracking-tight whitespace-nowrap">Automata &amp; Formal Languages</h1>
 
             <div class="bp-seg flex-wrap" role="tablist" aria-label="Automata studio mode">
                 @foreach (var tab in StudioTabs)
@@ -56,108 +59,17 @@
             <div class="shrink-0 lg:shrink lg:flex-1 min-w-0 lg:min-h-0 flex flex-col p-3 gap-2.5 lg:overflow-hidden">
                 <div class="bp-cmd-strip shrink-0">
                     <div class="bp-cmd-row">
-                        @* Zone A: Build Constraint Dropdown *@
-                        <div class="bp-cmd-preset">
-                            <label for="dfa-example-select" class="bp-field-label">Build Constraint</label>
-                            <div class="bp-select-wrap">
-                                <svg class="bp-select-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                                    <path d="M8 2.2L14 5.5L8 8.8L2 5.5L8 2.2Z" stroke-linejoin="round" />
-                                    <path d="M2 8.5L8 11.8L14 8.5" stroke-linecap="round" stroke-linejoin="round" />
-                                    <path d="M2 11.2L8 14.5L14 11.2" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                                <select @key="@($"dfa-ex-{_examplePickerGen}")"
-                                        id="dfa-example-select"
-                                        class="bp-select-prominent"
-                                        value="@_dfaExampleKey"
-                                        @onchange="OnDfaExampleChanged">
-                                    <option value="@CustomKey">Custom constraint</option>
-                                    <option value="@CreateCustomKey">+ Create custom constraint…</option>
-                                    @if (_dfaExampleKey == CustomKey || IsSavedKey(_dfaExampleKey))
-                                    {
-                                        <option value="@EditCustomKey">Edit current constraint…</option>
-                                    }
-                                    @if (SavedFaConstraints.Count > 0)
-                                    {
-                                        <optgroup label="My Saved Constraints">
-                                            @foreach (var saved in SavedFaConstraints)
-                                            {
-                                                <option value="@($"{SavedPrefix}{saved.Id}")">★ @saved.Name</option>
-                                            }
-                                        </optgroup>
-                                    }
-                                    @foreach (var grp in DfaExamples.GroupBy(e => e.Group))
-                                    {
-                                        <optgroup label="@grp.Key">
-                                            @foreach (var ex in grp)
-                                            {
-                                                <option value="@ex.Key">@ex.Label</option>
-                                            }
-                                        </optgroup>
-                                    }
-                                </select>
-                                <svg class="bp-select-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                    <path d="M4 6L8 10L12 6" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                            </div>
-                        </div>
+                        @RenderConstraintPicker(
+                            "dfa-example-select", "dfa-ex-", _dfaExampleKey, OnDfaExampleChanged,
+                            SavedFaConstraints, DfaExamples.Select(e => (e.Key, e.Group, e.Label)))
 
                         <div class="bp-cmd-divider hidden xl:block" aria-hidden="true"></div>
 
-                        @* Zone B: Central Input Checker + Instant Verdict *@
-                        <div class="bp-cmd-tester">
-                            <div class="flex items-center justify-between gap-2">
-                                <label for="dfa-input-w" class="bp-field-label">Check input w</label>
-                                <div class="bp-sample-wrap">
-                                    <select @key="@($"dfa-smp-{_samplePickerGen}")"
-                                            class="bp-select-sample"
-                                            aria-label="Pick DFA sample input"
-                                            value=""
-                                            @onchange="OnDfaSamplePicked">
-                                        <option value="">Samples</option>
-                                        @foreach (var sample in _faSampleInputs)
-                                        {
-                                            <option value="@sample">@(sample == "e" ? "e (empty)" : sample)</option>
-                                        }
-                                    </select>
-                                    <svg class="bp-sample-chevron" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                                        <path d="M4 6L8 10L12 6" stroke-linecap="round" stroke-linejoin="round" />
-                                    </svg>
-                                </div>
-                            </div>
-
-                            <div class="bp-tester-row">
-                                <div class="bp-tester-field">
-                                    <span class="bp-tester-prefix" aria-hidden="true">w =</span>
-                                    <input id="dfa-input-w"
-                                           type="text"
-                                           class="bp-tester-input"
-                                           placeholder="Type string (e = empty)"
-                                           autocomplete="off"
-                                           spellcheck="false"
-                                           value="@_faInput"
-                                           @oninput="OnDfaInputChanged"
-                                           @onkeydown="OnDfaInputKeyDown" />
-                                    @if (!string.IsNullOrEmpty(_faInput))
-                                    {
-                                        <button type="button"
-                                                class="bp-tester-clear"
-                                                title="Clear input (empty string e)"
-                                                aria-label="Clear input to empty string"
-                                                @onclick="ClearDfaInput">
-                                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                                <path d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5" stroke-linecap="round" />
-                                            </svg>
-                                        </button>
-                                    }
-                                    <button type="button"
-                                            class="bp-tester-submit"
-                                            title="Trace input from start (Enter)"
-                                            aria-label="Check DFA input string"
-                                            @onclick="TraceFa">
-                                        ↵
-                                    </button>
-                                </div>
-
+                        @RenderInputTester(
+                            "dfa-input-w", "dfa-smp-", "Pick DFA sample input", _faSampleInputs, OnDfaSamplePicked,
+                            _faInput, OnDfaInputChanged, OnDfaInputKeyDown, ClearDfaInput,
+                            "Trace input from start (Enter)", "Check DFA input string", TraceFa,
+                            @<text>
                                 @if (_faTimeline is not null)
                                 {
                                     <div class="bp-verdict @(_faTimeline.IsSuccess ? "bp-verdict-accept" : "bp-verdict-reject")" aria-live="polite">
@@ -165,8 +77,7 @@
                                         <span>@(_faTimeline.IsSuccess ? "Accepted" : "Rejected")</span>
                                     </div>
                                 }
-                            </div>
-                        </div>
+                            </text>)
                     </div>
 
                     @if (_dfaDrawerOpen)
@@ -198,7 +109,8 @@
                     <InteractiveSvgCanvas Scene="@CurrentFaScene"
                                           SnapMotion="@AppState.SnapMotion"
                                           ErrorBanner="@_faError"
-                                          ExportFileName="finite-automaton.svg" />
+                                          OnClear="ClearDfaDiagram"
+                                          ClearTitle="Clear DFA" />
                 </div>
 
                 <PlaybackBar CurrentStep="@_faStepIndex"
@@ -213,7 +125,6 @@
                 <div class="flex items-center px-3 shrink-0" style="border-bottom: 1px solid var(--border);">
                     <button type="button" class="bp-tab" data-active="@(_faRightTab == "trace" ? "true" : "false")" @onclick='() => _faRightTab = "trace"'>Trace &amp; Table</button>
                     <button type="button" class="bp-tab" data-active="@(_faRightTab == "rg" ? "true" : "false")" @onclick='() => _faRightTab = "rg"'>Regular Grammar</button>
-                    <button type="button" class="bp-tab" data-active="@(_faRightTab == "decide" ? "true" : "false")" @onclick='() => _faRightTab = "decide"'>Decisions &amp; Compare</button>
                 </div>
 
                 <div class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
@@ -221,28 +132,16 @@
                     {
                         @if (ActiveDfa is not null)
                         {
-                            <div class="bp-formal-top space-y-1.5">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-xs font-semibold">Formal Definition</span>
+                            <details open class="bp-formal-top bp-formal-collapsible">
+                                <summary class="flex items-center justify-between gap-2">
+                                    <span class="inline-flex items-center gap-1.5 text-xs font-semibold">
+                                        <svg class="bp-formal-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                        <span>Formal Definition</span>
+                                    </span>
                                     <span class="font-mono text-[11px]" style="color: var(--muted);">M = (K, Σ, δ, s, F)</span>
-                                </div>
-                                <div class="font-mono text-[11px] space-y-0.5" style="color: var(--muted);">
-                                    <div><strong>K:</strong> { @string.Join(", ", ActiveDfa.OrderedStates) }</div>
-                                    <div><strong>Σ:</strong> { @string.Join(", ", ActiveDfa.OrderedAlphabet) } · <strong>s:</strong> @ActiveDfa.StartState · <strong>F:</strong> { @string.Join(", ", ActiveDfa.AcceptStates.OrderBy(x => x, StringComparer.Ordinal)) }</div>
-                                </div>
-                                <details class="text-[11px]">
-                                    <summary class="cursor-pointer select-none font-medium" style="color: var(--accent);">Show full δ transitions</summary>
-                                    <pre class="mt-1.5 text-[11px] font-mono whitespace-pre-wrap max-h-40 overflow-y-auto p-2 rounded" style="background: var(--surface); border: 1px solid var(--border); color: var(--muted);">@ActiveDfa.ToFormalString()</pre>
-                                </details>
-                            </div>
-                        }
-
-                        @if (CurrentFaStep is not null)
-                        {
-                            <div class="bp-card p-2.5 space-y-1">
-                                <div class="text-xs font-semibold">@CurrentFaStep.Title</div>
-                                <div class="text-xs" style="color: var(--muted);">@CurrentFaStep.Explanation</div>
-                            </div>
+                                </summary>
+                                <pre class="mt-1.5 text-[11px] font-mono whitespace-pre-wrap max-h-48 overflow-y-auto p-2 rounded" style="background: var(--surface); border: 1px solid var(--border); color: var(--muted);">@ActiveDfa.ToFormalString()</pre>
+                            </details>
                         }
 
                         @if (_faTimeline is not null)
@@ -306,90 +205,16 @@
                     {
                         var rg = RegularGrammarConverter.DfaToRegularGrammar(_faMinDfa);
                         <div class="bp-card p-3 space-y-2">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-semibold">Right-Linear Regular Grammar</span>
-                                <button type="button" class="bp-btn-secondary !h-7 !px-2 text-xs" @onclick="() => SendGrammarToCfg(rg)">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span class="text-xs font-semibold">Right-Linear Regular Grammar</span>
+                                    @RenderInfoTip("Generated deterministically from minimal DFA: δ(q, a) = p ⇒ q → a p and q ∈ F ⇒ q → e.", alignRight: true)
+                                </div>
+                                <button type="button" class="bp-btn-secondary !h-7 !px-2 text-xs shrink-0" @onclick="() => SendGrammarToCfg(rg)">
                                     Open in CFG Studio →
                                 </button>
                             </div>
-                            <p class="text-xs" style="color: var(--muted);">
-                                Generated deterministically from minimal DFA: <code>δ(q, a) = p ⇒ q → a p</code> and <code>q ∈ F ⇒ q → e</code>.
-                            </p>
                             <pre class="text-xs font-mono p-2.5 rounded overflow-x-auto" style="background: var(--raised);">@rg.ToGrammarText()</pre>
-                        </div>
-                    }
-                    else if (_faRightTab == "decide" && _faMinDfa is not null)
-                    {
-                        var emptyRes = FaOperations.IsEmpty(_faMinDfa);
-                        var univRes = FaOperations.IsUniversal(_faMinDfa);
-                        <div class="bp-card p-3 space-y-2">
-                            <div class="text-xs font-semibold">Single-Language Decisions</div>
-                            <div class="space-y-1.5 text-xs">
-                                <div class="flex items-start justify-between gap-2 p-2 rounded" style="background: var(--raised);">
-                                    <div>
-                                        <div class="font-medium">Emptiness: L(M₁) = ∅?</div>
-                                        <div class="text-[11px]" style="color: var(--muted);">@emptyRes.Explanation</div>
-                                    </div>
-                                    <span class="bp-pill @(emptyRes.Result ? "bp-pill-positive" : "bp-pill-neutral")">@(emptyRes.Result ? "Yes" : "No")</span>
-                                </div>
-                                <div class="flex items-start justify-between gap-2 p-2 rounded" style="background: var(--raised);">
-                                    <div>
-                                        <div class="font-medium">Universality: L(M₁) = Σ*?</div>
-                                        <div class="text-[11px]" style="color: var(--muted);">@univRes.Explanation</div>
-                                    </div>
-                                    <span class="bp-pill @(univRes.Result ? "bp-pill-positive" : "bp-pill-neutral")">@(univRes.Result ? "Yes" : "No")</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="bp-card p-3 space-y-2.5">
-                            <div class="text-xs font-semibold">Compare &amp; Combine with Second Language M₂</div>
-                            <div class="flex items-center gap-1.5">
-                                <input type="text"
-                                       class="bp-input !h-8 font-mono text-xs flex-1"
-                                       placeholder="Regex or constraint for M₂ (e.g. a*b*)"
-                                       @bind="_faCompareSpec" />
-                                <button type="button" class="bp-btn-primary !h-8 text-xs" @onclick="CompareWithSecondFa">Compare</button>
-                            </div>
-
-                            @if (!string.IsNullOrWhiteSpace(_faCompareError))
-                            {
-                                <div class="text-xs p-2 rounded" style="background: var(--pill-negative-bg); color: var(--pill-negative-ink);">@_faCompareError</div>
-                            }
-
-                            @if (_faCompareEquiv is not null && _faCompareSub12 is not null && _faCompareSub21 is not null)
-                            {
-                                <div class="space-y-1.5 text-xs">
-                                    <div class="flex items-start justify-between gap-2 p-2 rounded" style="background: var(--raised);">
-                                        <div>
-                                            <div class="font-medium">Equivalence: L(M₁) = L(M₂)?</div>
-                                            <div class="text-[11px]" style="color: var(--muted);">@_faCompareEquiv.Explanation</div>
-                                        </div>
-                                        <span class="bp-pill @(_faCompareEquiv.Result ? "bp-pill-positive" : "bp-pill-negative")">@(_faCompareEquiv.Result ? "Equal" : "Different")</span>
-                                    </div>
-                                    <div class="flex items-start justify-between gap-2 p-2 rounded" style="background: var(--raised);">
-                                        <div>
-                                            <div class="font-medium">Subset: L(M₁) ⊆ L(M₂)?</div>
-                                            <div class="text-[11px]" style="color: var(--muted);">@_faCompareSub12.Explanation</div>
-                                        </div>
-                                        <span class="bp-pill @(_faCompareSub12.Result ? "bp-pill-positive" : "bp-pill-neutral")">@(_faCompareSub12.Result ? "Yes" : "No")</span>
-                                    </div>
-                                    <div class="flex items-start justify-between gap-2 p-2 rounded" style="background: var(--raised);">
-                                        <div>
-                                            <div class="font-medium">Superset: L(M₂) ⊆ L(M₁)?</div>
-                                            <div class="text-[11px]" style="color: var(--muted);">@_faCompareSub21.Explanation</div>
-                                        </div>
-                                        <span class="bp-pill @(_faCompareSub21.Result ? "bp-pill-positive" : "bp-pill-neutral")">@(_faCompareSub21.Result ? "Yes" : "No")</span>
-                                    </div>
-                                </div>
-
-                                <div class="grid grid-cols-2 gap-1.5 pt-1">
-                                    <button type="button" class="bp-btn-secondary !h-7 text-xs" @onclick='() => CombineFa("union")'>Load M₁ ∪ M₂</button>
-                                    <button type="button" class="bp-btn-secondary !h-7 text-xs" @onclick='() => CombineFa("intersect")'>Load M₁ ∩ M₂</button>
-                                    <button type="button" class="bp-btn-secondary !h-7 text-xs" @onclick='() => CombineFa("diff")'>Load M₁ \ M₂</button>
-                                    <button type="button" class="bp-btn-secondary !h-7 text-xs" @onclick='() => CombineFa("concat")'>Load M₁ · M₂</button>
-                                </div>
-                            }
                         </div>
                     }
                 </div>
@@ -407,108 +232,17 @@
             <div class="shrink-0 lg:shrink lg:flex-1 min-w-0 lg:min-h-0 flex flex-col p-3 gap-2.5 lg:overflow-hidden">
                 <div class="bp-cmd-strip shrink-0">
                     <div class="bp-cmd-row">
-                        @* Zone A: Build Constraint Dropdown *@
-                        <div class="bp-cmd-preset">
-                            <label for="nfa-example-select" class="bp-field-label">Build Constraint</label>
-                            <div class="bp-select-wrap">
-                                <svg class="bp-select-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                                    <path d="M8 2.2L14 5.5L8 8.8L2 5.5L8 2.2Z" stroke-linejoin="round" />
-                                    <path d="M2 8.5L8 11.8L14 8.5" stroke-linecap="round" stroke-linejoin="round" />
-                                    <path d="M2 11.2L8 14.5L14 11.2" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                                <select @key="@($"nfa-ex-{_examplePickerGen}")"
-                                        id="nfa-example-select"
-                                        class="bp-select-prominent"
-                                        value="@_nfaExampleKey"
-                                        @onchange="OnNfaExampleChanged">
-                                    <option value="@CustomKey">Custom constraint</option>
-                                    <option value="@CreateCustomKey">+ Create custom constraint…</option>
-                                    @if (_nfaExampleKey == CustomKey || IsSavedKey(_nfaExampleKey))
-                                    {
-                                        <option value="@EditCustomKey">Edit current constraint…</option>
-                                    }
-                                    @if (SavedFaConstraints.Count > 0)
-                                    {
-                                        <optgroup label="My Saved Constraints">
-                                            @foreach (var saved in SavedFaConstraints)
-                                            {
-                                                <option value="@($"{SavedPrefix}{saved.Id}")">★ @saved.Name</option>
-                                            }
-                                        </optgroup>
-                                    }
-                                    @foreach (var grp in NfaExamples.GroupBy(e => e.Group))
-                                    {
-                                        <optgroup label="@grp.Key">
-                                            @foreach (var ex in grp)
-                                            {
-                                                <option value="@ex.Key">@ex.Label</option>
-                                            }
-                                        </optgroup>
-                                    }
-                                </select>
-                                <svg class="bp-select-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                    <path d="M4 6L8 10L12 6" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                            </div>
-                        </div>
+                        @RenderConstraintPicker(
+                            "nfa-example-select", "nfa-ex-", _nfaExampleKey, OnNfaExampleChanged,
+                            SavedFaConstraints, NfaExamples.Select(e => (e.Key, e.Group, e.Label)))
 
                         <div class="bp-cmd-divider hidden xl:block" aria-hidden="true"></div>
 
-                        @* Zone B: Central Input Checker + Instant Verdict *@
-                        <div class="bp-cmd-tester">
-                            <div class="flex items-center justify-between gap-2">
-                                <label for="nfa-input-w" class="bp-field-label">Check input w</label>
-                                <div class="bp-sample-wrap">
-                                    <select @key="@($"nfa-smp-{_samplePickerGen}")"
-                                            class="bp-select-sample"
-                                            aria-label="Pick NFA sample input"
-                                            value=""
-                                            @onchange="OnNfaSamplePicked">
-                                        <option value="">Samples</option>
-                                        @foreach (var sample in _nfaSampleInputs)
-                                        {
-                                            <option value="@sample">@(sample == "e" ? "e (empty)" : sample)</option>
-                                        }
-                                    </select>
-                                    <svg class="bp-sample-chevron" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                                        <path d="M4 6L8 10L12 6" stroke-linecap="round" stroke-linejoin="round" />
-                                    </svg>
-                                </div>
-                            </div>
-
-                            <div class="bp-tester-row">
-                                <div class="bp-tester-field">
-                                    <span class="bp-tester-prefix" aria-hidden="true">w =</span>
-                                    <input id="nfa-input-w"
-                                           type="text"
-                                           class="bp-tester-input"
-                                           placeholder="Type string (e = empty)"
-                                           autocomplete="off"
-                                           spellcheck="false"
-                                           value="@_nfaInput"
-                                           @oninput="OnNfaInputChanged"
-                                           @onkeydown="OnNfaInputKeyDown" />
-                                    @if (!string.IsNullOrEmpty(_nfaInput))
-                                    {
-                                        <button type="button"
-                                                class="bp-tester-clear"
-                                                title="Clear input (empty string e)"
-                                                aria-label="Clear input to empty string"
-                                                @onclick="ClearNfaInput">
-                                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                                <path d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5" stroke-linecap="round" />
-                                            </svg>
-                                        </button>
-                                    }
-                                    <button type="button"
-                                            class="bp-tester-submit"
-                                            title="Trace input from start (Enter)"
-                                            aria-label="Check NFA input string"
-                                            @onclick="TraceNfa">
-                                        ↵
-                                    </button>
-                                </div>
-
+                        @RenderInputTester(
+                            "nfa-input-w", "nfa-smp-", "Pick NFA sample input", _nfaSampleInputs, OnNfaSamplePicked,
+                            _nfaInput, OnNfaInputChanged, OnNfaInputKeyDown, ClearNfaInput,
+                            "Trace input from start (Enter)", "Check NFA input string", TraceNfa,
+                            @<text>
                                 @if (_nfaTimeline is not null)
                                 {
                                     <div class="bp-verdict @(_nfaTimeline.IsSuccess ? "bp-verdict-accept" : "bp-verdict-reject")" aria-live="polite">
@@ -516,8 +250,7 @@
                                         <span>@(_nfaTimeline.IsSuccess ? "Accepted" : "Rejected")</span>
                                     </div>
                                 }
-                            </div>
-                        </div>
+                            </text>)
                     </div>
 
                     @if (_nfaDrawerOpen)
@@ -552,10 +285,12 @@
 
                 @if (_nfaRequiredDeterminization)
                 {
-                    <div class="bp-notice-amber shrink-0" role="status">
-                        <span><strong>Determinized to DFA:</strong> Negation requires a complete DFA (F' = Q \ F).</span>
+                    <div class="px-3 py-2 rounded-lg flex items-center justify-between gap-3 text-xs shrink-0"
+                         style="background: var(--raised); border: 1px solid var(--border); color: var(--muted);"
+                         role="status">
+                        <span><strong style="color: var(--text);">Determinized to DFA:</strong> Negation requires a complete DFA (F' = Q \ F).</span>
                         <button type="button" class="bp-btn-secondary !h-7 text-xs shrink-0" @onclick="ConvertCurrentNfaToDfa">
-                            Open in DFA →
+                            Open in DFA
                         </button>
                     </div>
                 }
@@ -564,7 +299,8 @@
                     <InteractiveSvgCanvas Scene="@CurrentNfaScene"
                                           SnapMotion="@AppState.SnapMotion"
                                           ErrorBanner="@_nfaError"
-                                          ExportFileName="nfa-diagram.svg" />
+                                          OnClear="ClearNfaDiagram"
+                                          ClearTitle="Clear NFA" />
                 </div>
 
                 <PlaybackBar CurrentStep="@_nfaStepIndex"
@@ -586,28 +322,16 @@
                     {
                         @if (_currentNfa is not null)
                         {
-                            <div class="bp-formal-top space-y-1.5">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-xs font-semibold">Formal Definition</span>
+                            <details open class="bp-formal-top bp-formal-collapsible">
+                                <summary class="flex items-center justify-between gap-2">
+                                    <span class="inline-flex items-center gap-1.5 text-xs font-semibold">
+                                        <svg class="bp-formal-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                        <span>Formal Definition</span>
+                                    </span>
                                     <span class="font-mono text-[11px]" style="color: var(--muted);">M = (K, Σ, Δ, s, F)</span>
-                                </div>
-                                <div class="font-mono text-[11px] space-y-0.5" style="color: var(--muted);">
-                                    <div><strong>K:</strong> { @string.Join(", ", _currentNfa.OrderedStates) }</div>
-                                    <div><strong>Σ:</strong> { @string.Join(", ", _currentNfa.OrderedAlphabet) } · <strong>s:</strong> @_currentNfa.StartState · <strong>F:</strong> { @string.Join(", ", _currentNfa.AcceptStates.OrderBy(x => x, StringComparer.Ordinal)) }</div>
-                                </div>
-                                <details class="text-[11px]">
-                                    <summary class="cursor-pointer select-none font-medium" style="color: var(--accent);">Show full Δ transitions</summary>
-                                    <pre class="mt-1.5 text-[11px] font-mono whitespace-pre-wrap max-h-40 overflow-y-auto p-2 rounded" style="background: var(--surface); border: 1px solid var(--border); color: var(--muted);">@_currentNfa.ToFormalString()</pre>
-                                </details>
-                            </div>
-                        }
-
-                        @if (CurrentNfaStep is not null)
-                        {
-                            <div class="bp-card p-2.5 space-y-1">
-                                <div class="text-xs font-semibold">@CurrentNfaStep.Title</div>
-                                <div class="text-xs" style="color: var(--muted);">@CurrentNfaStep.Explanation</div>
-                            </div>
+                                </summary>
+                                <pre class="mt-1.5 text-[11px] font-mono whitespace-pre-wrap max-h-48 overflow-y-auto p-2 rounded" style="background: var(--surface); border: 1px solid var(--border); color: var(--muted);">@_currentNfa.ToFormalString()</pre>
+                            </details>
                         }
 
                         @if (_nfaTimeline is not null)
@@ -715,108 +439,17 @@
             <div class="shrink-0 lg:shrink lg:flex-1 min-w-0 lg:min-h-0 flex flex-col p-3 gap-2.5 lg:overflow-hidden">
                 <div class="bp-cmd-strip shrink-0">
                     <div class="bp-cmd-row">
-                        @* Zone A: Build Constraint Dropdown *@
-                        <div class="bp-cmd-preset">
-                            <label for="cfg-example-select" class="bp-field-label">Build Constraint</label>
-                            <div class="bp-select-wrap">
-                                <svg class="bp-select-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                                    <path d="M8 2.2L14 5.5L8 8.8L2 5.5L8 2.2Z" stroke-linejoin="round" />
-                                    <path d="M2 8.5L8 11.8L14 8.5" stroke-linecap="round" stroke-linejoin="round" />
-                                    <path d="M2 11.2L8 14.5L14 11.2" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                                <select @key="@($"cfg-ex-{_examplePickerGen}")"
-                                        id="cfg-example-select"
-                                        class="bp-select-prominent"
-                                        value="@_cfgExampleKey"
-                                        @onchange="OnCfgExampleChanged">
-                                    <option value="@CustomKey">Custom constraint</option>
-                                    <option value="@CreateCustomKey">+ Create custom constraint…</option>
-                                    @if (_cfgExampleKey == CustomKey || IsSavedKey(_cfgExampleKey))
-                                    {
-                                        <option value="@EditCustomKey">Edit current constraint…</option>
-                                    }
-                                    @if (SavedCfgRules.Count > 0)
-                                    {
-                                        <optgroup label="My Saved Constraints">
-                                            @foreach (var saved in SavedCfgRules)
-                                            {
-                                                <option value="@($"{SavedPrefix}{saved.Id}")">★ @saved.Name</option>
-                                            }
-                                        </optgroup>
-                                    }
-                                    @foreach (var grp in CfgExamples.GroupBy(e => e.Group))
-                                    {
-                                        <optgroup label="@grp.Key">
-                                            @foreach (var ex in grp)
-                                            {
-                                                <option value="@ex.Key">@ex.Label</option>
-                                            }
-                                        </optgroup>
-                                    }
-                                </select>
-                                <svg class="bp-select-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                    <path d="M4 6L8 10L12 6" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                            </div>
-                        </div>
+                        @RenderConstraintPicker(
+                            "cfg-example-select", "cfg-ex-", _cfgExampleKey, OnCfgExampleChanged,
+                            SavedCfgRules, CfgExamples.Select(e => (e.Key, e.Group, e.Label)))
 
                         <div class="bp-cmd-divider hidden xl:block" aria-hidden="true"></div>
 
-                        @* Zone B: Central Input Checker + Instant Verdict *@
-                        <div class="bp-cmd-tester">
-                            <div class="flex items-center justify-between gap-2">
-                                <label for="cfg-input-w" class="bp-field-label">Check input w</label>
-                                <div class="bp-sample-wrap">
-                                    <select @key="@($"cfg-smp-{_samplePickerGen}")"
-                                            class="bp-select-sample"
-                                            aria-label="Pick CFG sample input"
-                                            value=""
-                                            @onchange="OnCfgSamplePicked">
-                                        <option value="">Samples</option>
-                                        @foreach (var sample in _cfgSampleInputs)
-                                        {
-                                            <option value="@sample">@(sample == "e" ? "e (empty)" : sample)</option>
-                                        }
-                                    </select>
-                                    <svg class="bp-sample-chevron" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                                        <path d="M4 6L8 10L12 6" stroke-linecap="round" stroke-linejoin="round" />
-                                    </svg>
-                                </div>
-                            </div>
-
-                            <div class="bp-tester-row">
-                                <div class="bp-tester-field">
-                                    <span class="bp-tester-prefix" aria-hidden="true">w =</span>
-                                    <input id="cfg-input-w"
-                                           type="text"
-                                           class="bp-tester-input"
-                                           placeholder="Type string (e = empty)"
-                                           autocomplete="off"
-                                           spellcheck="false"
-                                           value="@_cfgInput"
-                                           @oninput="OnCfgInputChanged"
-                                           @onkeydown="OnCfgInputKeyDown" />
-                                    @if (!string.IsNullOrEmpty(_cfgInput))
-                                    {
-                                        <button type="button"
-                                                class="bp-tester-clear"
-                                                title="Clear input (empty string e)"
-                                                aria-label="Clear input to empty string"
-                                                @onclick="ClearCfgInput">
-                                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                                <path d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5" stroke-linecap="round" />
-                                            </svg>
-                                        </button>
-                                    }
-                                    <button type="button"
-                                            class="bp-tester-submit"
-                                            title="Derive string immediately (Enter)"
-                                            aria-label="Check CFG input string"
-                                            @onclick="RunCfgInputImmediate">
-                                        ↵
-                                    </button>
-                                </div>
-
+                        @RenderInputTester(
+                            "cfg-input-w", "cfg-smp-", "Pick CFG sample input", _cfgSampleInputs, OnCfgSamplePicked,
+                            _cfgInput, OnCfgInputChanged, OnCfgInputKeyDown, ClearCfgInput,
+                            "Derive string immediately (Enter)", "Check CFG input string", RunCfgInputImmediate,
+                            @<text>
                                 @if (_cfgParseResult is not null)
                                 {
                                     <div class="bp-verdict @(_cfgParseResult.Accepted ? "bp-verdict-accept" : "bp-verdict-reject")" aria-live="polite">
@@ -824,8 +457,7 @@
                                         <span>@(_cfgParseResult.Accepted ? "Accepted" : "Rejected")</span>
                                     </div>
                                 }
-                            </div>
-                        </div>
+                            </text>)
                     </div>
 
                     @if (_cfgDrawerOpen)
@@ -938,18 +570,19 @@
                         <div class="flex-1 min-h-0 p-2.5">
                             <InteractiveSvgCanvas Scene="@_cfgParseResult.ParseTreeScene"
                                                   SnapMotion="@AppState.SnapMotion"
-                                                  ExportFileName="cfg-parse-tree.svg" />
+                                                  OnClear="ClearCfgDiagram"
+                                                  ClearTitle="Clear CFG" />
                         </div>
                     }
                     else if (traceSteps is not null && activeCfgStep is not null)
                     {
                         var targetRaw = _cfgParseResult!.Input == AutomataSymbols.Empty ? string.Empty : _cfgParseResult.Input;
                         var activeRuleNorm = activeCfgStep.AppliedRule;
-                        <div class="flex-1 min-h-0 overflow-y-auto p-3.5 space-y-3.5">
+                        <div class="flex-1 min-h-0 flex flex-col p-3.5 gap-3 overflow-hidden">
                             @* Lecture-style G = (V, Σ, R, S) rule bar that lights up the active production *@
                             @if (_currentCfg is not null)
                             {
-                                <div class="cfg-rule-bar">
+                                <div class="cfg-rule-bar shrink-0">
                                     <span><strong style="color: var(--text);">V</strong> = &#123; @string.Join(", ", _currentCfg.NonTerminals.OrderBy(x => x).Concat(_currentCfg.Terminals.OrderBy(x => x))) &#125;</span>
                                     <span><strong style="color: var(--text);">Σ</strong> = &#123; @string.Join(", ", _currentCfg.Terminals.OrderBy(x => x)) &#125;</span>
                                     <span class="inline-flex flex-wrap items-center gap-1">
@@ -966,7 +599,7 @@
                             }
 
                             @* Whiteboard-Style Progressive Animated Horizontal Derivation Chain *@
-                            <div class="bp-well-grid rounded-xl px-4 py-3 min-h-[112px] flex flex-col justify-center">
+                            <div class="bp-well-grid flex-1 min-h-[140px] overflow-y-auto rounded-xl px-4 py-3 flex flex-col justify-center">
                                 <div class="cfg-chain-flow" aria-live="polite">
                                     @for (var i = 0; i <= clampedCfgIdx; i++)
                                     {
@@ -1039,7 +672,7 @@
                             </div>
 
                             @* Target Input w Match Progress Strip *@
-                            <div class="rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+                            <div class="shrink-0 rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
                                  style="background: var(--raised); border: 1px solid var(--border);">
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--faint);">Target w</span>
@@ -1090,51 +723,6 @@
                                     }
                                 </span>
                             </div>
-
-                            @* Active Step Narration + Rule-by-Rule Rejection Breakdown *@
-                            <div @key="@($"note-{_cfgAnimRunId}-{clampedCfgIdx}")"
-                                 class="@(activeCfgStep.IsRejected ? "cfg-reject-card" : "bp-card p-3") space-y-2.5 @(AppState.SnapMotion ? "" : "cfg-anim-enter")">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div class="flex items-center gap-2 flex-wrap">
-                                        @if (activeCfgStep.IsAccepted)
-                                        {
-                                            <span class="bp-pill bp-pill-positive font-mono text-[11px]">✓ Accepted</span>
-                                        }
-                                        else if (activeCfgStep.IsRejected)
-                                        {
-                                            <span class="bp-pill bp-pill-negative font-mono text-[11px]">✕ Rejected · Stuck at @activeCfgStep.ExpandedNonTerminal</span>
-                                        }
-                                        else if (!string.IsNullOrEmpty(activeCfgStep.AppliedRule))
-                                        {
-                                            <span class="bp-pill bp-pill-accent font-mono text-[11px]">@activeCfgStep.AppliedRule</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="bp-pill bp-pill-neutral font-mono text-[11px]">Start Symbol</span>
-                                        }
-
-                                        <span class="text-xs font-medium" style="color: var(--text);">@activeCfgStep.Explanation</span>
-                                    </div>
-                                </div>
-
-                                @if (activeCfgStep.IsRejected && activeCfgStep.RejectedRuleAttempts is { Count: > 0 } attempts)
-                                {
-                                    <div class="space-y-1.5 pt-1">
-                                        <div class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--pill-negative-ink);">
-                                            Why every production for @activeCfgStep.ExpandedNonTerminal fails
-                                        </div>
-                                        @foreach (var attempt in attempts)
-                                        {
-                                            <div class="cfg-reject-attempt">
-                                                <span class="font-mono font-bold" style="color: var(--negative);" aria-hidden="true">✕</span>
-                                                <span class="font-mono font-semibold" style="color: var(--text);">@attempt.RuleText</span>
-                                                <span class="font-mono text-[11px]" style="color: var(--muted);">⇒ @attempt.ResultingForm</span>
-                                                <span class="text-xs" style="color: var(--muted);">— @attempt.Reason</span>
-                                            </div>
-                                        }
-                                    </div>
-                                }
-                            </div>
                         </div>
                     }
                     else
@@ -1163,17 +751,20 @@
                  style="border-left: 1px solid var(--border);">
                 @if (_currentCfg is not null)
                 {
-                    <div class="bp-formal-top space-y-1.5 text-xs">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="font-semibold">Formal Definition</span>
+                    <details open class="bp-formal-top bp-formal-collapsible text-xs">
+                        <summary class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 font-semibold">
+                                <svg class="bp-formal-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                <span>Formal Definition</span>
+                            </span>
                             <span class="font-mono text-[11px]" style="color: var(--muted);">G = (V, Σ, R, S)</span>
-                        </div>
-                        <div class="font-mono text-[11px] space-y-0.5" style="color: var(--muted);">
+                        </summary>
+                        <div class="mt-1.5 font-mono text-[11px] space-y-0.5" style="color: var(--muted);">
                             <div><strong>Start S:</strong> @_currentCfg.StartSymbol · <strong>Rules |R|:</strong> @_currentCfg.Rules.Count</div>
                             <div><strong>V − Σ:</strong> { @string.Join(", ", _currentCfg.NonTerminals.OrderBy(x => x)) }</div>
                             <div><strong>Σ:</strong> { @string.Join(", ", _currentCfg.Terminals.OrderBy(x => x)) }</div>
                         </div>
-                    </div>
+                    </details>
                 }
 
                 <div class="bp-card p-3 space-y-2">
@@ -1205,6 +796,56 @@
                         }
                     </div>
                 </div>
+
+                @{
+                    var cfgSteps = _cfgParseResult?.TraceSteps;
+                    var clampedRightCfgIdx = cfgSteps is { Count: > 0 } ? System.Math.Clamp(_cfgStepIndex, 0, cfgSteps.Count - 1) : 0;
+                    var rightActiveCfgStep = cfgSteps is { Count: > 0 } ? cfgSteps[clampedRightCfgIdx] : null;
+                }
+                @if (rightActiveCfgStep is not null)
+                {
+                    <div @key="@($"note-{_cfgAnimRunId}-{clampedRightCfgIdx}")"
+                         class="@(rightActiveCfgStep.IsRejected ? "cfg-reject-card" : "bp-card p-3") space-y-2.5 @(AppState.SnapMotion ? "" : "cfg-anim-enter")">
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if (rightActiveCfgStep.IsAccepted)
+                            {
+                                <span class="bp-pill bp-pill-positive font-mono text-[11px]">✓ Accepted</span>
+                            }
+                            else if (rightActiveCfgStep.IsRejected)
+                            {
+                                <span class="bp-pill bp-pill-negative font-mono text-[11px]">✕ Rejected · Stuck at @rightActiveCfgStep.ExpandedNonTerminal</span>
+                            }
+                            else if (!string.IsNullOrEmpty(rightActiveCfgStep.AppliedRule))
+                            {
+                                <span class="bp-pill bp-pill-accent font-mono text-[11px]">@rightActiveCfgStep.AppliedRule</span>
+                            }
+                            else
+                            {
+                                <span class="bp-pill bp-pill-neutral font-mono text-[11px]">Start Symbol</span>
+                            }
+
+                            <span class="text-xs font-medium" style="color: var(--text);">@rightActiveCfgStep.Explanation</span>
+                        </div>
+
+                        @if (rightActiveCfgStep.IsRejected && rightActiveCfgStep.RejectedRuleAttempts is { Count: > 0 } attempts)
+                        {
+                            <div class="space-y-1.5 pt-1">
+                                <div class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--pill-negative-ink);">
+                                    Why every production for @rightActiveCfgStep.ExpandedNonTerminal fails
+                                </div>
+                                @foreach (var attempt in attempts)
+                                {
+                                    <div class="cfg-reject-attempt">
+                                        <span class="font-mono font-bold" style="color: var(--negative);" aria-hidden="true">✕</span>
+                                        <span class="font-mono font-semibold" style="color: var(--text);">@attempt.RuleText</span>
+                                        <span class="font-mono text-[11px]" style="color: var(--muted);">⇒ @attempt.ResultingForm</span>
+                                        <span class="text-xs" style="color: var(--muted);">— @attempt.Reason</span>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
             </div>
         </div>
     }
@@ -1219,108 +860,17 @@
             <div class="shrink-0 lg:shrink lg:flex-1 min-w-0 lg:min-h-0 flex flex-col p-3 gap-2.5 lg:overflow-hidden">
                 <div class="bp-cmd-strip shrink-0">
                     <div class="bp-cmd-row">
-                        @* Zone A: Build Constraint Dropdown *@
-                        <div class="bp-cmd-preset">
-                            <label for="pda-example-select" class="bp-field-label">Build Constraint</label>
-                            <div class="bp-select-wrap">
-                                <svg class="bp-select-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                                    <path d="M8 2.2L14 5.5L8 8.8L2 5.5L8 2.2Z" stroke-linejoin="round" />
-                                    <path d="M2 8.5L8 11.8L14 8.5" stroke-linecap="round" stroke-linejoin="round" />
-                                    <path d="M2 11.2L8 14.5L14 11.2" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                                <select @key="@($"pda-ex-{_examplePickerGen}")"
-                                        id="pda-example-select"
-                                        class="bp-select-prominent"
-                                        value="@_pdaExampleKey"
-                                        @onchange="OnPdaExampleChanged">
-                                    <option value="@CustomKey">Custom constraint</option>
-                                    <option value="@CreateCustomKey">+ Create custom constraint…</option>
-                                    @if (_pdaExampleKey == CustomKey || IsSavedKey(_pdaExampleKey))
-                                    {
-                                        <option value="@EditCustomKey">Edit current constraint…</option>
-                                    }
-                                    @if (SavedPdaRules.Count > 0)
-                                    {
-                                        <optgroup label="My Saved Constraints">
-                                            @foreach (var saved in SavedPdaRules)
-                                            {
-                                                <option value="@($"{SavedPrefix}{saved.Id}")">★ @saved.Name</option>
-                                            }
-                                        </optgroup>
-                                    }
-                                    @foreach (var grp in PdaExamples.GroupBy(e => e.Group))
-                                    {
-                                        <optgroup label="@grp.Key">
-                                            @foreach (var ex in grp)
-                                            {
-                                                <option value="@ex.Key">@ex.Label</option>
-                                            }
-                                        </optgroup>
-                                    }
-                                </select>
-                                <svg class="bp-select-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                    <path d="M4 6L8 10L12 6" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                            </div>
-                        </div>
+                        @RenderConstraintPicker(
+                            "pda-example-select", "pda-ex-", _pdaExampleKey, OnPdaExampleChanged,
+                            SavedPdaRules, PdaExamples.Select(e => (e.Key, e.Group, e.Label)))
 
                         <div class="bp-cmd-divider hidden xl:block" aria-hidden="true"></div>
 
-                        @* Zone B: Central Input Checker + Instant Verdict *@
-                        <div class="bp-cmd-tester">
-                            <div class="flex items-center justify-between gap-2">
-                                <label for="pda-input-w" class="bp-field-label">Check input w</label>
-                                <div class="bp-sample-wrap">
-                                    <select @key="@($"pda-smp-{_samplePickerGen}")"
-                                            class="bp-select-sample"
-                                            aria-label="Pick PDA sample input"
-                                            value=""
-                                            @onchange="OnPdaSamplePicked">
-                                        <option value="">Samples</option>
-                                        @foreach (var sample in _pdaSampleInputs)
-                                        {
-                                            <option value="@sample">@(sample == "e" ? "e (empty)" : sample)</option>
-                                        }
-                                    </select>
-                                    <svg class="bp-sample-chevron" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                                        <path d="M4 6L8 10L12 6" stroke-linecap="round" stroke-linejoin="round" />
-                                    </svg>
-                                </div>
-                            </div>
-
-                            <div class="bp-tester-row">
-                                <div class="bp-tester-field">
-                                    <span class="bp-tester-prefix" aria-hidden="true">w =</span>
-                                    <input id="pda-input-w"
-                                           type="text"
-                                           class="bp-tester-input"
-                                           placeholder="Type string (e = empty)"
-                                           autocomplete="off"
-                                           spellcheck="false"
-                                           value="@_pdaInput"
-                                           @oninput="OnPdaInputChanged"
-                                           @onkeydown="OnPdaInputKeyDown" />
-                                    @if (!string.IsNullOrEmpty(_pdaInput))
-                                    {
-                                        <button type="button"
-                                                class="bp-tester-clear"
-                                                title="Clear input (empty string e)"
-                                                aria-label="Clear input to empty string"
-                                                @onclick="ClearPdaInput">
-                                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                                <path d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5" stroke-linecap="round" />
-                                            </svg>
-                                        </button>
-                                    }
-                                    <button type="button"
-                                            class="bp-tester-submit"
-                                            title="Trace PDA immediately (Enter)"
-                                            aria-label="Check PDA input string"
-                                            @onclick="RunPdaInputImmediate">
-                                        ↵
-                                    </button>
-                                </div>
-
+                        @RenderInputTester(
+                            "pda-input-w", "pda-smp-", "Pick PDA sample input", _pdaSampleInputs, OnPdaSamplePicked,
+                            _pdaInput, OnPdaInputChanged, OnPdaInputKeyDown, ClearPdaInput,
+                            "Trace PDA immediately (Enter)", "Check PDA input string", RunPdaInputImmediate,
+                            @<text>
                                 @if (_pdaResult is not null)
                                 {
                                     <div class="bp-verdict @(_pdaResult.Accepted ? "bp-verdict-accept" : "bp-verdict-reject")"
@@ -1330,8 +880,7 @@
                                         <span>@(_pdaResult.Accepted ? "Accepted" : "Rejected")</span>
                                     </div>
                                 }
-                            </div>
-                        </div>
+                            </text>)
                     </div>
 
                     @if (_pdaDrawerOpen)
@@ -1385,22 +934,28 @@
                 <div class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
                     @if (_currentPda is not null)
                     {
-                        <div class="bp-formal-top space-y-1 text-xs">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-semibold">Formal Definition</span>
+                        <details open class="bp-formal-top bp-formal-collapsible text-xs">
+                            <summary class="flex items-center justify-between gap-2">
+                                <span class="inline-flex items-center gap-1.5 font-semibold">
+                                    <svg class="bp-formal-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                    <span>Formal Definition</span>
+                                </span>
                                 <span class="font-mono text-[11px]" style="color: var(--muted);">M = (K, Σ, Γ, Δ, s, F)</span>
-                            </div>
-                            <div class="font-mono text-[11px] space-y-0.5" style="color: var(--muted);">
+                            </summary>
+                            <div class="mt-1.5 font-mono text-[11px] space-y-0.5" style="color: var(--muted);">
                                 <div><strong>K:</strong> { @string.Join(", ", _currentPda.OrderedStates) } · <strong>s:</strong> @_currentPda.StartState · <strong>F:</strong> { @string.Join(", ", _currentPda.AcceptStates) }</div>
                                 <div><strong>Σ:</strong> { @string.Join(", ", _currentPda.InputAlphabet.OrderBy(c => c)) } · <strong>Γ:</strong> { @string.Join(", ", _currentPda.StackAlphabet.OrderBy(s => s)) }</div>
                             </div>
-                        </div>
+                        </details>
                     }
 
                     @if (_pdaRightTab == "table" && _pdaResult is not null)
                     {
                         <div class="flex items-center justify-between gap-2 text-[11px]" style="color: var(--muted);">
-                            <span>Acceptance requires final state <code>p ∈ F</code>, empty input <code>e</code>, and empty stack <code>e</code>.</span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <span>Acceptance</span>
+                                @RenderInfoTip("Acceptance requires final state p ∈ F, empty input e, and empty stack e.", alignRight: true)
+                            </span>
                             <span class="font-mono tnum shrink-0">@_pdaResult.ExploredConfigurations configs</span>
                         </div>
                         <div class="overflow-x-auto rounded-md" style="border: 1px solid var(--border);">
@@ -1437,10 +992,14 @@
                     else
                     {
                         <div class="bp-card p-3 space-y-2">
-                            <div class="text-xs font-semibold">PDA Transitions ((from, read, pop), (to, push))</div>
-                            <textarea class="bp-textarea w-full text-xs" rows="10" @bind="_pdaTransitionsText"></textarea>
                             <div class="flex items-center justify-between gap-2">
-                                <span class="text-[11px]" style="color: var(--faint);">Use <code>e</code> for empty string; optional <code>start:</code> and <code>accept:</code> headers.</span>
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span class="text-xs font-semibold">PDA Transitions ((from, read, pop), (to, push))</span>
+                                    @RenderInfoTip("Use e for empty string; optional start: and accept: headers.", alignRight: true)
+                                </div>
+                            </div>
+                            <textarea class="bp-textarea w-full text-xs" rows="10" @bind="_pdaTransitionsText"></textarea>
+                            <div class="flex items-center justify-end gap-2">
                                 <button type="button" class="bp-btn-primary !h-7 text-xs" @onclick="ApplyCustomPdaTransitions">Apply &amp; Trace</button>
                             </div>
                         </div>
@@ -1460,108 +1019,17 @@
             <div class="shrink-0 lg:shrink lg:flex-1 min-w-0 lg:min-h-0 flex flex-col p-3 gap-2.5 lg:overflow-hidden">
                 <div class="bp-cmd-strip shrink-0">
                     <div class="bp-cmd-row">
-                        @* Zone A: Build Constraint Dropdown *@
-                        <div class="bp-cmd-preset">
-                            <label for="tm-example-select" class="bp-field-label">Build Constraint</label>
-                            <div class="bp-select-wrap">
-                                <svg class="bp-select-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                                    <path d="M8 2.2L14 5.5L8 8.8L2 5.5L8 2.2Z" stroke-linejoin="round" />
-                                    <path d="M2 8.5L8 11.8L14 8.5" stroke-linecap="round" stroke-linejoin="round" />
-                                    <path d="M2 11.2L8 14.5L14 11.2" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                                <select @key="@($"tm-ex-{_examplePickerGen}")"
-                                        id="tm-example-select"
-                                        class="bp-select-prominent"
-                                        value="@_tmExampleKey"
-                                        @onchange="OnTmExampleChanged">
-                                    <option value="@CustomKey">Custom constraint</option>
-                                    <option value="@CreateCustomKey">+ Create custom constraint…</option>
-                                    @if (_tmExampleKey == CustomKey || IsSavedKey(_tmExampleKey))
-                                    {
-                                        <option value="@EditCustomKey">Edit current constraint…</option>
-                                    }
-                                    @if (SavedTmRules.Count > 0)
-                                    {
-                                        <optgroup label="My Saved Constraints">
-                                            @foreach (var saved in SavedTmRules)
-                                            {
-                                                <option value="@($"{SavedPrefix}{saved.Id}")">★ @saved.Name</option>
-                                            }
-                                        </optgroup>
-                                    }
-                                    @foreach (var grp in TmExamples.GroupBy(e => e.Group))
-                                    {
-                                        <optgroup label="@grp.Key">
-                                            @foreach (var ex in grp)
-                                            {
-                                                <option value="@ex.Key">@ex.Label</option>
-                                            }
-                                        </optgroup>
-                                    }
-                                </select>
-                                <svg class="bp-select-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                    <path d="M4 6L8 10L12 6" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                            </div>
-                        </div>
+                        @RenderConstraintPicker(
+                            "tm-example-select", "tm-ex-", _tmExampleKey, OnTmExampleChanged,
+                            SavedTmRules, TmExamples.Select(e => (e.Key, e.Group, e.Label)))
 
                         <div class="bp-cmd-divider hidden xl:block" aria-hidden="true"></div>
 
-                        @* Zone B: Central Input Checker + Instant Verdict *@
-                        <div class="bp-cmd-tester">
-                            <div class="flex items-center justify-between gap-2">
-                                <label for="tm-input-w" class="bp-field-label">Check input w</label>
-                                <div class="bp-sample-wrap">
-                                    <select @key="@($"tm-smp-{_samplePickerGen}")"
-                                            class="bp-select-sample"
-                                            aria-label="Pick Turing Machine sample input"
-                                            value=""
-                                            @onchange="OnTmSamplePicked">
-                                        <option value="">Samples</option>
-                                        @foreach (var sample in _tmSampleInputs)
-                                        {
-                                            <option value="@sample">@(sample == "e" ? "e (empty)" : sample)</option>
-                                        }
-                                    </select>
-                                    <svg class="bp-sample-chevron" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                                        <path d="M4 6L8 10L12 6" stroke-linecap="round" stroke-linejoin="round" />
-                                    </svg>
-                                </div>
-                            </div>
-
-                            <div class="bp-tester-row">
-                                <div class="bp-tester-field">
-                                    <span class="bp-tester-prefix" aria-hidden="true">w =</span>
-                                    <input id="tm-input-w"
-                                           type="text"
-                                           class="bp-tester-input"
-                                           placeholder="Type string (e = empty)"
-                                           autocomplete="off"
-                                           spellcheck="false"
-                                           value="@_tmInput"
-                                           @oninput="OnTmInputChanged"
-                                           @onkeydown="OnTmInputKeyDown" />
-                                    @if (!string.IsNullOrEmpty(_tmInput))
-                                    {
-                                        <button type="button"
-                                                class="bp-tester-clear"
-                                                title="Clear input (empty string e)"
-                                                aria-label="Clear input to empty string"
-                                                @onclick="ClearTmInput">
-                                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                                                <path d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5" stroke-linecap="round" />
-                                            </svg>
-                                        </button>
-                                    }
-                                    <button type="button"
-                                            class="bp-tester-submit"
-                                            title="Run Turing Machine immediately (Enter)"
-                                            aria-label="Run Turing Machine on input string"
-                                            @onclick="RunTmInputImmediate">
-                                        ↵
-                                    </button>
-                                </div>
-
+                        @RenderInputTester(
+                            "tm-input-w", "tm-smp-", "Pick Turing Machine sample input", _tmSampleInputs, OnTmSamplePicked,
+                            _tmInput, OnTmInputChanged, OnTmInputKeyDown, ClearTmInput,
+                            "Run Turing Machine immediately (Enter)", "Run Turing Machine on input string", RunTmInputImmediate,
+                            @<text>
                                 @if (_tmTrace is not null)
                                 {
                                     @if (_tmTrace.AcceptedDecision is true)
@@ -1592,8 +1060,7 @@
                                         </div>
                                     }
                                 }
-                            </div>
-                        </div>
+                            </text>)
                     </div>
 
                     @if (_tmDrawerOpen)
@@ -1642,7 +1109,10 @@
                             <span class="font-medium truncate">@tapeInfo.Summary</span>
                         </div>
                         <div class="flex items-center gap-2.5 flex-wrap shrink-0">
-                            <span class="font-mono text-[11px] tnum" style="color: var(--muted);">Head cell: @tapeInfo.HeadIndex</span>
+                            @if (_tmTrace is not null)
+                            {
+                                <span class="font-mono text-[11px] tnum" style="color: var(--muted);">Head cell: @tapeInfo.HeadIndex</span>
+                            }
                             <div class="flex items-center gap-1.5">
                                 <span class="text-[11px] font-medium" style="color: var(--muted);">Start</span>
                                 <div class="bp-seg" role="group" aria-label="Turing machine computation start direction">
@@ -1662,45 +1132,40 @@
                                     </button>
                                 </div>
                             </div>
-                            <div class="bp-seg" role="group" aria-label="Turing machine trace granularity">
-                                <button type="button"
-                                        class="bp-seg-btn !h-6 !text-[11px]"
-                                        data-active="@(!_tmMicroMode ? "true" : "false")"
-                                        @onclick="() => SwitchTmGranularity(false)">
-                                    Macro (@(_tmTrace?.MacroTimeline.Steps.Count ?? 0))
-                                </button>
-                                <button type="button"
-                                        class="bp-seg-btn !h-6 !text-[11px]"
-                                        data-active="@(_tmMicroMode ? "true" : "false")"
-                                        @onclick="() => SwitchTmGranularity(true)">
-                                    Micro (@(_tmTrace?.MicroTrace.Count ?? 0))
-                                </button>
-                            </div>
                         </div>
                     </div>
 
-                    <div class="flex items-end gap-1 overflow-x-auto pb-1">
-                        @for (var c = 0; c < tapeInfo.Tape.Length; c++)
-                        {
-                            var isHead = c == tapeInfo.HeadIndex;
-                            var ch = tapeInfo.Tape[c];
-                            <div class="flex flex-col items-center shrink-0">
-                                <span class="text-[9px] font-mono tnum mb-0.5"
-                                      style="@(isHead ? "color: var(--accent); font-weight: 700;" : "color: var(--faint);")">
-                                    @(isHead ? "▼" : c.ToString())
-                                </span>
-                                <div class="w-8 h-8 rounded flex items-center justify-center font-mono text-sm font-semibold transition-colors"
-                                     style="@(isHead
-                                         ? "background: var(--accent-soft); color: var(--accent); border: 2px solid var(--accent);"
-                                         : ch == '#'
-                                             ? "background: var(--raised); color: var(--faint); border: 1px solid var(--border);"
-                                             : "background: var(--surface); color: var(--text); border: 1px solid var(--control);")">
-                                    @ch
+                    @if (_tmTrace is not null)
+                    {
+                        <div class="flex items-end gap-1 overflow-x-auto pb-1">
+                            @for (var c = 0; c < tapeInfo.Tape.Length; c++)
+                            {
+                                var isHead = c == tapeInfo.HeadIndex;
+                                var ch = tapeInfo.Tape[c];
+                                <div class="flex flex-col items-center shrink-0">
+                                    <span class="text-[9px] font-mono tnum mb-0.5"
+                                          style="@(isHead ? "color: var(--accent); font-weight: 700;" : "color: var(--faint);")">
+                                        @(isHead ? "▼" : c.ToString())
+                                    </span>
+                                    <div class="w-8 h-8 rounded flex items-center justify-center font-mono text-sm font-semibold transition-colors"
+                                         style="@(isHead
+                                             ? "background: var(--accent-soft); color: var(--accent); border: 2px solid var(--accent);"
+                                             : ch == '#'
+                                                 ? "background: var(--raised); color: var(--faint); border: 1px solid var(--border);"
+                                                 : "background: var(--surface); color: var(--text); border: 1px solid var(--control);")">
+                                        @ch
+                                    </div>
+                                    <span class="text-[9px] font-mono tnum mt-0.5" style="color: var(--faint);">@c</span>
                                 </div>
-                                <span class="text-[9px] font-mono tnum mt-0.5" style="color: var(--faint);">@c</span>
-                            </div>
-                        }
-                    </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-xs py-1" style="color: var(--muted);">
+                            Choose a preset or create a custom constraint to build a Turing Machine.
+                        </div>
+                    }
                 </div>
 
                 @* Schema Diagram Canvas *@
@@ -1708,7 +1173,8 @@
                     <InteractiveSvgCanvas Scene="@CurrentTmScene"
                                           SnapMotion="@AppState.SnapMotion"
                                           ErrorBanner="@_tmError"
-                                          ExportFileName="tm-schema.svg" />
+                                          OnClear="ClearTmDiagram"
+                                          ClearTitle="Clear Turing Machine" />
                 </div>
 
                 <PlaybackBar CurrentStep="@_tmStepIndex"
@@ -1718,11 +1184,10 @@
                              SnapMotionChanged="v => { AppState.SnapMotion = v; AppState.Notify(); }" />
             </div>
 
-            @* Right Inspector: Trace Table | Schema DSL Editor | Formal δ Quadruple Table *@
+            @* Right Inspector: Trace Table | Formal δ Quadruple Table *@
             <div class="@(_inspectorCollapsed ? "hidden" : "w-full lg:w-[430px] xl:w-[470px] min-w-0 shrink-0 flex flex-col min-h-0")" style="border-left: 1px solid var(--border);">
                 <div class="flex items-center px-3 shrink-0" style="border-bottom: 1px solid var(--border);">
-                    <button type="button" class="bp-tab" data-active="@(_tmRightTab == "trace" ? "true" : "false")" @onclick='() => _tmRightTab = "trace"'>@(_tmMicroMode ? "Micro Trace" : "Macro Trace")</button>
-                    <button type="button" class="bp-tab" data-active="@(_tmRightTab == "dsl" ? "true" : "false")" @onclick='() => _tmRightTab = "dsl"'>Schema DSL</button>
+                    <button type="button" class="bp-tab" data-active="@(_tmRightTab == "trace" ? "true" : "false")" @onclick='() => _tmRightTab = "trace"'>Trace</button>
                     <button type="button" class="bp-tab" data-active="@(_tmRightTab == "table" ? "true" : "false")" @onclick='() => _tmRightTab = "table"'>Formal δ Table</button>
                 </div>
 
@@ -1730,101 +1195,55 @@
                     @if (_tmCompiled is not null)
                     {
                         var fm = _tmCompiled.Machine;
-                        <div class="bp-formal-top space-y-1 text-xs">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-semibold">Formal Definition</span>
+                        <details open class="bp-formal-top bp-formal-collapsible text-xs">
+                            <summary class="flex items-center justify-between gap-2">
+                                <span class="inline-flex items-center gap-1.5 font-semibold">
+                                    <svg class="bp-formal-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                                    <span>Formal Definition</span>
+                                </span>
                                 <span class="font-mono text-[11px]" style="color: var(--muted);">M = (K, Σ, δ, s, h)</span>
-                            </div>
-                            <div class="font-mono text-[11px]" style="color: var(--muted);">
+                            </summary>
+                            <div class="mt-1.5 font-mono text-[11px]" style="color: var(--muted);">
                                 <strong>|K|</strong>=@fm.States.Count · <strong>Σ</strong>={@string.Join(",", fm.OrderedTapeAlphabet)} · <strong>s</strong>=@fm.StartState · <strong>h</strong>=@fm.HaltState
                             </div>
-                        </div>
+                        </details>
                     }
 
                     @if (_tmRightTab == "trace" && _tmTrace is not null)
                     {
-                        @if (!_tmMicroMode)
-                        {
-                            <div class="overflow-x-auto rounded-md" style="border: 1px solid var(--border);">
-                                <table class="w-full text-[11px] text-left">
-                                    <thead style="background: var(--raised); border-bottom: 1px solid var(--border);">
-                                        <tr>
-                                            <th class="px-2 py-1.5 font-semibold">#</th>
-                                            <th class="px-2 py-1.5 font-semibold">Node</th>
-                                            <th class="px-2 py-1.5 font-semibold">Tape</th>
-                                            <th class="px-2 py-1.5 font-semibold">Head</th>
+                        <div class="overflow-x-auto rounded-md" style="border: 1px solid var(--border);">
+                            <table class="w-full text-[11px] text-left">
+                                <thead style="background: var(--raised); border-bottom: 1px solid var(--border);">
+                                    <tr>
+                                        <th class="px-2 py-1.5 font-semibold">#</th>
+                                        <th class="px-2 py-1.5 font-semibold">Node</th>
+                                        <th class="px-2 py-1.5 font-semibold">Tape</th>
+                                        <th class="px-2 py-1.5 font-semibold">Head</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (var i = 0; i < _tmTrace.MacroTimeline.Steps.Count; i++)
+                                    {
+                                        var idx = i;
+                                        var st = _tmTrace.MacroTimeline.Steps[idx];
+                                        var isCur = idx == _tmStepIndex;
+                                        <tr class="cursor-pointer transition-colors"
+                                            style="@(isCur ? "background: var(--accent-soft); color: var(--text);" : "") border-bottom: 1px solid var(--rule);"
+                                            @onclick="() => _tmStepIndex = idx">
+                                            <td class="px-2 py-1.5 font-mono tnum">@idx</td>
+                                            <td class="px-2 py-1.5 font-mono font-semibold">@st.State.CurrentNodeLabel</td>
+                                            <td class="px-2 py-1.5 font-mono">@st.State.Tape</td>
+                                            <td class="px-2 py-1.5 font-mono tnum">@st.State.HeadIndex</td>
                                         </tr>
-                                    </thead>
-                                    <tbody>
-                                        @for (var i = 0; i < _tmTrace.MacroTimeline.Steps.Count; i++)
-                                        {
-                                            var idx = i;
-                                            var st = _tmTrace.MacroTimeline.Steps[idx];
-                                            var isCur = idx == _tmStepIndex;
-                                            <tr class="cursor-pointer transition-colors"
-                                                style="@(isCur ? "background: var(--accent-soft); color: var(--text);" : "") border-bottom: 1px solid var(--rule);"
-                                                @onclick="() => _tmStepIndex = idx">
-                                                <td class="px-2 py-1.5 font-mono tnum">@idx</td>
-                                                <td class="px-2 py-1.5 font-mono font-semibold">@st.State.CurrentNodeLabel</td>
-                                                <td class="px-2 py-1.5 font-mono">@st.State.Tape</td>
-                                                <td class="px-2 py-1.5 font-mono tnum">@st.State.HeadIndex</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="overflow-x-auto rounded-md" style="border: 1px solid var(--border);">
-                                <table class="w-full text-[11px] text-left">
-                                    <thead style="background: var(--raised); border-bottom: 1px solid var(--border);">
-                                        <tr>
-                                            <th class="px-2 py-1.5 font-semibold">#</th>
-                                            <th class="px-2 py-1.5 font-semibold">Config (q, tape)</th>
-                                            <th class="px-2 py-1.5 font-semibold">Transition</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @for (var i = 0; i < _tmTrace.MicroTrace.Count; i++)
-                                        {
-                                            var idx = i;
-                                            var ms = _tmTrace.MicroTrace[idx];
-                                            var isCur = idx == _tmStepIndex;
-                                            <tr class="cursor-pointer transition-colors"
-                                                style="@(isCur ? "background: var(--accent-soft); color: var(--text);" : "") border-bottom: 1px solid var(--rule);"
-                                                @onclick="() => _tmStepIndex = idx">
-                                                <td class="px-2 py-1.5 font-mono tnum">@ms.Step</td>
-                                                <td class="px-2 py-1.5 font-mono whitespace-nowrap">@ms.ConfigString</td>
-                                                <td class="px-2 py-1.5 font-mono whitespace-nowrap" style="color: var(--muted);">@ms.TransitionText</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
-                    }
-                    else if (_tmRightTab == "dsl")
-                    {
-                        <div class="bp-card p-3 space-y-2">
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-semibold">Composable Machine-Schema DSL</span>
-                                <button type="button" class="bp-btn-primary !h-7 text-xs" @onclick="ApplyCustomTmDsl">Compile &amp; Run</button>
-                            </div>
-                            <textarea class="bp-textarea w-full text-xs" rows="13" @bind="_tmDslText"></textarea>
-                            <div class="text-[11px] space-y-1 pt-1" style="color: var(--muted);">
-                                <div><strong>Primitives &amp; Macros:</strong> <code>L</code>, <code>R</code>, <code>L_#</code>, <code>R_#</code>, <code>S_L</code> (Shift Left), <code>S_R</code> (Shift Right), <code>E</code> (Erase left), <code>C</code> (Copy), <code>Y</code> (write y), <code>N</code> (write n), or any bare symbol like <code>#</code>, <code>a</code>, <code>X</code>.</div>
-                                <div><strong>Routing Edges:</strong> <code>from -&gt; to : a, b</code>, <code>~#</code>, <code>other</code>, or unlabeled wildcard <code>from -&gt; to</code>.</div>
-                            </div>
+                                    }
+                                </tbody>
+                            </table>
                         </div>
                     }
                     else if (_tmRightTab == "table" && _tmCompiled is not null)
                     {
                         var m = _tmCompiled.Machine;
-                        <div class="flex items-center justify-between gap-2 text-xs">
-                            <span class="text-[11.5px] font-semibold" style="color: var(--muted);">Transition Table δ(q, σ)</span>
-                            <button type="button" class="bp-btn-secondary !h-7 !px-2 text-xs" @onclick="ExportTmTable">Export TXT</button>
-                        </div>
+                        <div class="text-[11.5px] font-semibold" style="color: var(--muted);">Transition Table δ(q, σ)</div>
 
                         <div class="overflow-x-auto rounded-md" style="border: 1px solid var(--border);">
                             <table class="w-full text-[11px] text-left font-mono">
@@ -1841,10 +1260,7 @@
                                     @foreach (var q in m.OrderedStates)
                                     {
                                         if (q == m.HaltState) continue;
-                                        var activeMicroState = _tmMicroMode && _tmTrace is not null && _tmStepIndex < _tmTrace.MicroTrace.Count
-                                            ? _tmTrace.MicroTrace[_tmStepIndex].State
-                                            : null;
-                                        <tr style="@(activeMicroState == q ? "background: var(--accent-soft);" : "") border-bottom: 1px solid var(--rule);">
+                                        <tr style="border-bottom: 1px solid var(--rule);">
                                             <td class="px-2 py-1 font-semibold">@q</td>
                                             @foreach (var sym in m.OrderedTapeAlphabet)
                                             {
@@ -1857,6 +1273,13 @@
                                     }
                                 </tbody>
                             </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="bp-card p-3 text-xs space-y-1.5" style="color: var(--muted);">
+                            <div class="font-semibold" style="color: var(--text);">No Turing Machine loaded</div>
+                            <div>Select a preset from <strong>Build Constraint</strong> or click <strong>+ Create custom constraint…</strong> to build a Turing Machine.</div>
                         </div>
                     }
                 </div>
@@ -1938,7 +1361,7 @@
     [
         new(StudioMode.Dfa, "DFA"),
         new(StudioMode.Nfa, "NFA"),
-        new(StudioMode.Cfg, "CFG & Derivation"),
+        new(StudioMode.Cfg, "CFG"),
         new(StudioMode.Pda, "PDA"),
         new(StudioMode.TuringMachine, "Turing Machine")
     ];
@@ -2023,12 +1446,6 @@
     private TraceTimeline<FaStepState>? _faTimeline;
     private DiagramScene? _lastValidFaScene;
     private int _faStepIndex;
-    private string _faCompareSpec = "starts with aba";
-    private string? _faCompareError;
-    private Dfa? _faCompareDfa;
-    private FaDecisionResult? _faCompareEquiv;
-    private FaDecisionResult? _faCompareSub12;
-    private FaDecisionResult? _faCompareSub21;
 
     // --- NFA Tab State ---
     private string _nfaExampleKey = CustomKey;
@@ -2081,7 +1498,7 @@
 
     // --- TM Tab State ---
     private string _tmExampleKey = CustomKey;
-    private bool _tmDrawerOpen = true;
+    private bool _tmDrawerOpen;
     private string _tmSynthSpec = "a^n b^n";
     private string _tmSynthAlphabet = string.Empty;
     private string? _tmSynthError;
@@ -2090,7 +1507,6 @@
     private IReadOnlyList<string> _tmSampleInputs = ["aabb", "ab", "e", "aab", "abb"];
     private HeadStartMode _tmHeadStart = HeadStartMode.RightBlank;
     private TmScanDirection _tmScanDirection = TmScanDirection.FromLeft;
-    private bool _tmMicroMode;
     private string _tmRightTab = "trace";
     private string? _tmError;
     private TmCompiledSchema? _tmCompiled;
@@ -2098,15 +1514,68 @@
     private DiagramScene? _lastValidTmScene;
     private int _tmStepIndex;
 
+    private readonly List<AutomataUndoSnapshot> _undoHistory = new();
+    private bool _suppressUndoPush;
+
+    private sealed record AutomataUndoSnapshot(
+        StudioMode Mode,
+        string DfaExampleKey, string FaSourceKind, string FaSpecText, string FaAlphabetText, string FaInput, IReadOnlyList<string> FaSamples, Dfa? FaMinDfa, TraceTimeline<FaStepState>? FaTimeline, DiagramScene? LastFaScene, int FaStepIndex,
+        string NfaExampleKey, string NfaSourceKind, string NfaSpecText, string NfaAlphabetText, string NfaInput, IReadOnlyList<string> NfaSamples, Nfa? CurrentNfa, bool NfaDet, string? NfaDetReason, IReadOnlyDictionary<string, IReadOnlyList<string>>? NfaSubsetMap, TraceTimeline<FaStepState>? NfaTimeline, DiagramScene? LastNfaScene, int NfaStepIndex,
+        string CfgExampleKey, bool CfgShowTree, string CfgSynthSpec, string CfgSynthAlpha, string CfgText, string CfgInput, IReadOnlyList<string> CfgSamples, Cfg? CurrentCfg, CfgParseResult? CfgParseResult, int CfgStepIndex,
+        string PdaExampleKey, string PdaSynthSpec, string PdaSynthAlpha, string PdaTransitionsText, string PdaInput, IReadOnlyList<string> PdaSamples, PushdownAutomaton? CurrentPda, PdaTraceResult? PdaResult, int PdaStepIndex,
+        string TmExampleKey, string TmSynthSpec, string TmSynthAlpha, string TmDslText, string TmInput, IReadOnlyList<string> TmSamples, HeadStartMode TmHeadStart, TmScanDirection TmScanDirection, TmCompiledSchema? TmCompiled, TmSchemaTraceResult? TmTrace, DiagramScene? LastTmScene, int TmStepIndex);
+
+    private void PushUndoSnapshot()
+    {
+        if (_suppressUndoPush) return;
+        _undoHistory.Add(new AutomataUndoSnapshot(
+            _activeMode,
+            _dfaExampleKey, _faSourceKind, _faSpecText, _faAlphabetText, _faInput, _faSampleInputs, _faMinDfa, _faTimeline, _lastValidFaScene, _faStepIndex,
+            _nfaExampleKey, _nfaSourceKind, _nfaSpecText, _nfaAlphabetText, _nfaInput, _nfaSampleInputs, _currentNfa, _nfaRequiredDeterminization, _nfaDeterminizationReason, _nfaSubsetMap, _nfaTimeline, _lastValidNfaScene, _nfaStepIndex,
+            _cfgExampleKey, _cfgShowParseTree, _cfgSynthSpec, _cfgSynthAlphabet, _cfgText, _cfgInput, _cfgSampleInputs, _currentCfg, _cfgParseResult, _cfgStepIndex,
+            _pdaExampleKey, _pdaSynthSpec, _pdaSynthAlphabet, _pdaTransitionsText, _pdaInput, _pdaSampleInputs, _currentPda, _pdaResult, _pdaStepIndex,
+            _tmExampleKey, _tmSynthSpec, _tmSynthAlphabet, _tmDslText, _tmInput, _tmSampleInputs, _tmHeadStart, _tmScanDirection, _tmCompiled, _tmTrace, _lastValidTmScene, _tmStepIndex));
+        if (_undoHistory.Count > 40)
+        {
+            _undoHistory.RemoveAt(0);
+        }
+    }
+
+    private void HandleUndoRequested()
+    {
+        if (_disposed || _undoHistory.Count == 0) return;
+        var snap = _undoHistory[^1];
+        _undoHistory.RemoveAt(_undoHistory.Count - 1);
+
+        _ = InvokeAsync(() =>
+        {
+            if (_disposed) return;
+            CancelDebounce(ref _cfgDebounceCts);
+            CancelDebounce(ref _pdaDebounceCts);
+            CancelDebounce(ref _tmDebounceCts);
+
+            _activeMode = snap.Mode;
+            _dfaExampleKey = snap.DfaExampleKey; _faSourceKind = snap.FaSourceKind; _faSpecText = snap.FaSpecText; _faAlphabetText = snap.FaAlphabetText; _faInput = snap.FaInput; _faSampleInputs = snap.FaSamples; _faMinDfa = snap.FaMinDfa; _faTimeline = snap.FaTimeline; _lastValidFaScene = snap.LastFaScene; _faStepIndex = snap.FaStepIndex; _faError = null;
+            _nfaExampleKey = snap.NfaExampleKey; _nfaSourceKind = snap.NfaSourceKind; _nfaSpecText = snap.NfaSpecText; _nfaAlphabetText = snap.NfaAlphabetText; _nfaInput = snap.NfaInput; _nfaSampleInputs = snap.NfaSamples; _currentNfa = snap.CurrentNfa; _nfaRequiredDeterminization = snap.NfaDet; _nfaDeterminizationReason = snap.NfaDetReason; _nfaSubsetMap = snap.NfaSubsetMap; _nfaTimeline = snap.NfaTimeline; _lastValidNfaScene = snap.LastNfaScene; _nfaStepIndex = snap.NfaStepIndex; _nfaError = null;
+            _cfgExampleKey = snap.CfgExampleKey; _cfgShowParseTree = snap.CfgShowTree; _cfgSynthSpec = snap.CfgSynthSpec; _cfgSynthAlphabet = snap.CfgSynthAlpha; _cfgText = snap.CfgText; _cfgInput = snap.CfgInput; _cfgSampleInputs = snap.CfgSamples; _currentCfg = snap.CurrentCfg; _cfgParseResult = snap.CfgParseResult; _cfgStepIndex = snap.CfgStepIndex; _cfgError = null; _cfgSynthError = null;
+            _pdaExampleKey = snap.PdaExampleKey; _pdaSynthSpec = snap.PdaSynthSpec; _pdaSynthAlphabet = snap.PdaSynthAlpha; _pdaTransitionsText = snap.PdaTransitionsText; _pdaInput = snap.PdaInput; _pdaSampleInputs = snap.PdaSamples; _currentPda = snap.CurrentPda; _pdaResult = snap.PdaResult; _pdaStepIndex = snap.PdaStepIndex; _pdaError = null; _pdaSynthError = null;
+            _tmExampleKey = snap.TmExampleKey; _tmSynthSpec = snap.TmSynthSpec; _tmSynthAlphabet = snap.TmSynthAlpha; _tmDslText = snap.TmDslText; _tmInput = snap.TmInput; _tmSampleInputs = snap.TmSamples; _tmHeadStart = snap.TmHeadStart; _tmScanDirection = snap.TmScanDirection; _tmCompiled = snap.TmCompiled; _tmTrace = snap.TmTrace; _lastValidTmScene = snap.LastTmScene; _tmStepIndex = snap.TmStepIndex; _tmError = null; _tmSynthError = null;
+
+            StateHasChanged();
+        });
+    }
+
     protected override void OnInitialized()
     {
-        // Pre-initialize all 5 workbenches in custom constraint mode with starter specs
+        _suppressUndoPush = true;
+        // Pre-initialize all 5 workbenches with starter specs (including TM a^n b^n)
         BuildFaFromSpec(updateSamples: false);
         BuildNfaFromSpec(updateSamples: false);
         SynthesizeCustomCfg();
         SynthesizeCustomPda();
         SynthesizeCustomTm();
         _activeMode = StudioMode.Dfa;
+        _suppressUndoPush = false;
 
         // Consume any navigation target from Home or Command Palette; otherwise record starter DFA
         if (!ConsumePendingNavigationState())
@@ -2121,12 +1590,14 @@
         }
 
         AppState.OnChange += OnAppStateChanged;
+        AppState.OnUndoRequested += HandleUndoRequested;
     }
 
     public void Dispose()
     {
         _disposed = true;
         AppState.OnChange -= OnAppStateChanged;
+        AppState.OnUndoRequested -= HandleUndoRequested;
         CancelDebounce(ref _cfgDebounceCts);
         CancelDebounce(ref _pdaDebounceCts);
         CancelDebounce(ref _tmDebounceCts);
@@ -2426,6 +1897,213 @@
         }
     }
 
+    // ==================== SHARED COMMAND STRIP & HANDLER HELPERS ====================
+
+    private RenderFragment RenderInfoTip(string text, bool alignRight = false) =>
+        @<span class="bp-info-tip">
+            <button type="button" class="bp-info-btn" aria-label="@text">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <circle cx="8" cy="8" r="6.2" />
+                    <path d="M8 7.4V11.2" stroke-linecap="round" />
+                    <circle cx="8" cy="4.9" r="0.7" fill="currentColor" stroke="none" />
+                </svg>
+            </button>
+            <span class="bp-info-popover @(alignRight ? "bp-info-popover-right" : "")" role="tooltip">@text</span>
+        </span>;
+
+    private RenderFragment RenderConstraintPicker(
+        string selectId,
+        string keyPrefix,
+        string selectedKey,
+        Action<ChangeEventArgs> onChange,
+        IReadOnlyList<SavedAutomataConstraint> savedRules,
+        IEnumerable<(string Key, string Group, string Label)> examples) =>
+        @<div class="bp-cmd-preset">
+            <label for="@selectId" class="bp-field-label">Build Constraint</label>
+            <div class="bp-select-wrap">
+                <svg class="bp-select-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <path d="M8 2.2L14 5.5L8 8.8L2 5.5L8 2.2Z" stroke-linejoin="round" />
+                    <path d="M2 8.5L8 11.8L14 8.5" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M2 11.2L8 14.5L14 11.2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <select @key="@($"{keyPrefix}{_examplePickerGen}")"
+                        id="@selectId"
+                        class="bp-select-prominent"
+                        value="@selectedKey"
+                        @onchange="onChange">
+                    <option value="@CustomKey">Custom constraint</option>
+                    <option value="@CreateCustomKey">+ Create custom constraint…</option>
+                    @if (selectedKey == CustomKey || IsSavedKey(selectedKey))
+                    {
+                        <option value="@EditCustomKey">Edit current constraint…</option>
+                    }
+                    @if (savedRules.Count > 0)
+                    {
+                        <optgroup label="My Saved Constraints">
+                            @foreach (var saved in savedRules)
+                            {
+                                <option value="@($"{SavedPrefix}{saved.Id}")">★ @saved.Name</option>
+                            }
+                        </optgroup>
+                    }
+                    @foreach (var grp in examples.GroupBy(e => e.Group))
+                    {
+                        <optgroup label="@grp.Key">
+                            @foreach (var ex in grp)
+                            {
+                                <option value="@ex.Key">@ex.Label</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+                <svg class="bp-select-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M4 6L8 10L12 6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </div>
+        </div>;
+
+    private RenderFragment RenderInputTester(
+        string inputId,
+        string sampleKeyPrefix,
+        string sampleAriaLabel,
+        IReadOnlyList<string> samples,
+        Action<ChangeEventArgs> onSamplePicked,
+        string inputValue,
+        Action<ChangeEventArgs> onInput,
+        Action<KeyboardEventArgs> onKeyDown,
+        Action onClear,
+        string submitTitle,
+        string submitAriaLabel,
+        Action onSubmit,
+        RenderFragment? verdict) =>
+        @<div class="bp-cmd-tester">
+            <div class="flex items-center justify-between gap-2">
+                <label for="@inputId" class="bp-field-label">Check input w</label>
+                <div class="bp-sample-wrap">
+                    <select @key="@($"{sampleKeyPrefix}{_samplePickerGen}")"
+                            class="bp-select-sample"
+                            aria-label="@sampleAriaLabel"
+                            value=""
+                            @onchange="onSamplePicked">
+                        <option value="">Samples</option>
+                        @foreach (var sample in samples)
+                        {
+                            <option value="@sample">@(sample == "e" ? "e (empty)" : sample)</option>
+                        }
+                    </select>
+                    <svg class="bp-sample-chevron" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <path d="M4 6L8 10L12 6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </div>
+            </div>
+
+            <div class="bp-tester-row">
+                <div class="bp-tester-field">
+                    <span class="bp-tester-prefix" aria-hidden="true">w =</span>
+                    <input id="@inputId"
+                           type="text"
+                           class="bp-tester-input"
+                           placeholder="Type string (e = empty)"
+                           autocomplete="off"
+                           spellcheck="false"
+                           value="@inputValue"
+                           @oninput="onInput"
+                           @onkeydown="onKeyDown" />
+                    @if (!string.IsNullOrEmpty(inputValue))
+                    {
+                        <button type="button"
+                                class="bp-tester-clear"
+                                title="Clear input (empty string e)"
+                                aria-label="Clear input to empty string"
+                                @onclick="onClear">
+                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <path d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5" stroke-linecap="round" />
+                            </svg>
+                        </button>
+                    }
+                    <button type="button"
+                            class="bp-tester-submit"
+                            title="@submitTitle"
+                            aria-label="@submitAriaLabel"
+                            @onclick="onSubmit">
+                        ↵
+                    </button>
+                </div>
+
+                @verdict
+            </div>
+        </div>;
+
+    private void HandleExampleChanged(
+        ChangeEventArgs e,
+        Action setCustomKey,
+        Action openDrawer,
+        Action resetCustom,
+        Action<string> loadSaved,
+        Action<string> selectExample,
+        Action? beforeEdit = null)
+    {
+        var key = e.Value?.ToString();
+        if (string.IsNullOrWhiteSpace(key)) return;
+        if (key == CustomKey)
+        {
+            setCustomKey();
+            beforeEdit?.Invoke();
+            openDrawer();
+            return;
+        }
+        if (key == CreateCustomKey)
+        {
+            _examplePickerGen++;
+            setCustomKey();
+            resetCustom();
+            openDrawer();
+            return;
+        }
+        if (key == EditCustomKey)
+        {
+            _examplePickerGen++;
+            beforeEdit?.Invoke();
+            openDrawer();
+            return;
+        }
+        if (IsSavedKey(key))
+        {
+            loadSaved(GetSavedId(key)!);
+            return;
+        }
+        selectExample(key);
+    }
+
+    private void HandleSamplePicked(ChangeEventArgs e, Action<string> apply)
+    {
+        var sample = e.Value?.ToString();
+        _samplePickerGen++;
+        if (!string.IsNullOrEmpty(sample)) apply(sample);
+    }
+
+    private static void HandleEnterKey(KeyboardEventArgs e, Action run)
+    {
+        if (e.Key == "Enter") run();
+    }
+
+    private void LoadSavedSynthesizedRule(
+        string id,
+        Action<string, string> setSpecAndAlpha,
+        Action synthesize,
+        Func<string?> getSynthError,
+        Action<SavedAutomataConstraint> onSuccess)
+    {
+        var saved = AppState.SavedConstraints.FirstOrDefault(c => c.Id == id);
+        if (saved is null) return;
+        setSpecAndAlpha(saved.Spec, saved.Alphabet ?? string.Empty);
+        synthesize();
+        if (string.IsNullOrEmpty(getSynthError()))
+        {
+            onSuccess(saved);
+        }
+    }
+
     // ==================== SAVED CUSTOM CONSTRAINTS ====================
 
     private IReadOnlyList<SavedAutomataConstraint> SavedFaConstraints =>
@@ -2453,23 +2131,36 @@
         return AppState.SavedConstraints.FirstOrDefault(c => c.Id == id)?.Name;
     }
 
+    private string SaveConstraintCore(
+        string targetKind,
+        string idPrefix,
+        string name,
+        string currentExampleKey,
+        string spec,
+        string alphabet,
+        string input,
+        IReadOnlyList<string> samples)
+    {
+        var id = GetSavedId(currentExampleKey) ?? $"{idPrefix}-{Guid.NewGuid():N}"[..12];
+        var item = new SavedAutomataConstraint(
+            id,
+            name,
+            targetKind,
+            spec,
+            "auto",
+            string.IsNullOrWhiteSpace(alphabet) ? null : alphabet.Trim(),
+            input,
+            samples.ToList());
+        AppState.SaveCustomConstraint(item);
+        return $"{SavedPrefix}{id}";
+    }
+
     private void SaveDfaConstraint(string name)
     {
         _faSourceKind = "auto";
         BuildFaFromSpec(updateSamples: true);
         if (!string.IsNullOrEmpty(_faError)) return;
-        var id = GetSavedId(_dfaExampleKey) ?? $"fa-{Guid.NewGuid():N}"[..12];
-        var item = new SavedAutomataConstraint(
-            id,
-            name,
-            "fa",
-            _faSpecText,
-            "auto",
-            string.IsNullOrWhiteSpace(_faAlphabetText) ? null : _faAlphabetText.Trim(),
-            _faInput,
-            _faSampleInputs.ToList());
-        AppState.SaveCustomConstraint(item);
-        _dfaExampleKey = $"{SavedPrefix}{id}";
+        _dfaExampleKey = SaveConstraintCore("fa", "fa", name, _dfaExampleKey, _faSpecText, _faAlphabetText, _faInput, _faSampleInputs);
     }
 
     private void SaveNfaConstraint(string name)
@@ -2477,72 +2168,28 @@
         _nfaSourceKind = "auto";
         BuildNfaFromSpec(updateSamples: true);
         if (!string.IsNullOrEmpty(_nfaError)) return;
-        var id = GetSavedId(_nfaExampleKey) ?? $"fa-{Guid.NewGuid():N}"[..12];
-        var item = new SavedAutomataConstraint(
-            id,
-            name,
-            "fa",
-            _nfaSpecText,
-            "auto",
-            string.IsNullOrWhiteSpace(_nfaAlphabetText) ? null : _nfaAlphabetText.Trim(),
-            _nfaInput,
-            _nfaSampleInputs.ToList());
-        AppState.SaveCustomConstraint(item);
-        _nfaExampleKey = $"{SavedPrefix}{id}";
+        _nfaExampleKey = SaveConstraintCore("fa", "fa", name, _nfaExampleKey, _nfaSpecText, _nfaAlphabetText, _nfaInput, _nfaSampleInputs);
     }
 
     private void SaveCfgRule(string name)
     {
         SynthesizeCustomCfg();
         if (!string.IsNullOrEmpty(_cfgSynthError)) return;
-        var id = GetSavedId(_cfgExampleKey) ?? $"cfg-{Guid.NewGuid():N}"[..12];
-        var item = new SavedAutomataConstraint(
-            id,
-            name,
-            "cfg",
-            _cfgSynthSpec,
-            "auto",
-            string.IsNullOrWhiteSpace(_cfgSynthAlphabet) ? null : _cfgSynthAlphabet.Trim(),
-            _cfgInput,
-            _cfgSampleInputs.ToList());
-        AppState.SaveCustomConstraint(item);
-        _cfgExampleKey = $"{SavedPrefix}{id}";
+        _cfgExampleKey = SaveConstraintCore("cfg", "cfg", name, _cfgExampleKey, _cfgSynthSpec, _cfgSynthAlphabet, _cfgInput, _cfgSampleInputs);
     }
 
     private void SavePdaRule(string name)
     {
         SynthesizeCustomPda();
         if (!string.IsNullOrEmpty(_pdaSynthError)) return;
-        var id = GetSavedId(_pdaExampleKey) ?? $"pda-{Guid.NewGuid():N}"[..12];
-        var item = new SavedAutomataConstraint(
-            id,
-            name,
-            "pda",
-            _pdaSynthSpec,
-            "auto",
-            string.IsNullOrWhiteSpace(_pdaSynthAlphabet) ? null : _pdaSynthAlphabet.Trim(),
-            _pdaInput,
-            _pdaSampleInputs.ToList());
-        AppState.SaveCustomConstraint(item);
-        _pdaExampleKey = $"{SavedPrefix}{id}";
+        _pdaExampleKey = SaveConstraintCore("pda", "pda", name, _pdaExampleKey, _pdaSynthSpec, _pdaSynthAlphabet, _pdaInput, _pdaSampleInputs);
     }
 
     private void SaveTmRule(string name)
     {
         SynthesizeCustomTm();
         if (!string.IsNullOrEmpty(_tmSynthError)) return;
-        var id = GetSavedId(_tmExampleKey) ?? $"tm-{Guid.NewGuid():N}"[..12];
-        var item = new SavedAutomataConstraint(
-            id,
-            name,
-            "tm",
-            _tmSynthSpec,
-            "auto",
-            string.IsNullOrWhiteSpace(_tmSynthAlphabet) ? null : _tmSynthAlphabet.Trim(),
-            _tmInput,
-            _tmSampleInputs.ToList());
-        AppState.SaveCustomConstraint(item);
-        _tmExampleKey = $"{SavedPrefix}{id}";
+        _tmExampleKey = SaveConstraintCore("tm", "tm", name, _tmExampleKey, _tmSynthSpec, _tmSynthAlphabet, _tmInput, _tmSampleInputs);
     }
 
     private void DeleteSavedConstraint(string id)
@@ -2567,42 +2214,15 @@
 
     private DiagramScene? CurrentFaScene => CurrentFaStep?.State.Scene ?? _lastValidFaScene;
 
-    private void OnDfaExampleChanged(ChangeEventArgs e)
-    {
-        var key = e.Value?.ToString();
-        if (string.IsNullOrWhiteSpace(key)) return;
-        if (key == CustomKey)
-        {
-            _dfaExampleKey = CustomKey;
-            _faSourceKind = "auto";
-            _dfaDrawerOpen = true;
-            return;
-        }
-        if (key == CreateCustomKey)
-        {
-            _examplePickerGen++;
-            _dfaExampleKey = CustomKey;
-            _faSourceKind = "auto";
-            _faSpecText = string.Empty;
-            _faAlphabetText = string.Empty;
-            _faError = null;
-            _dfaDrawerOpen = true;
-            return;
-        }
-        if (key == EditCustomKey)
-        {
-            _examplePickerGen++;
-            _faSourceKind = "auto";
-            _dfaDrawerOpen = true;
-            return;
-        }
-        if (IsSavedKey(key))
-        {
-            LoadSavedFaIntoDfa(GetSavedId(key)!);
-            return;
-        }
-        SelectDfaExample(key, recordRecent: true);
-    }
+    private void OnDfaExampleChanged(ChangeEventArgs e) =>
+        HandleExampleChanged(
+            e,
+            () => _dfaExampleKey = CustomKey,
+            () => _dfaDrawerOpen = true,
+            () => { _faSpecText = string.Empty; _faAlphabetText = string.Empty; _faError = null; },
+            LoadSavedFaIntoDfa,
+            key => SelectDfaExample(key, recordRecent: true),
+            () => _faSourceKind = "auto");
 
     private void LoadSavedFaIntoDfa(string id)
     {
@@ -2622,6 +2242,7 @@
     {
         var ex = DfaExamples.FirstOrDefault(x => x.Key == key);
         if (ex is null) return;
+        PushUndoSnapshot();
 
         _dfaExampleKey = ex.Key;
         _dfaDrawerOpen = false;
@@ -2644,13 +2265,7 @@
         TraceFa();
     }
 
-    private void OnDfaInputKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter")
-        {
-            TraceFa();
-        }
-    }
+    private void OnDfaInputKeyDown(KeyboardEventArgs e) => HandleEnterKey(e, TraceFa);
 
     private void ClearDfaInput()
     {
@@ -2658,19 +2273,12 @@
         TraceFa();
     }
 
-    private void OnDfaSamplePicked(ChangeEventArgs e)
-    {
-        var sample = e.Value?.ToString();
-        _samplePickerGen++;
-        if (!string.IsNullOrEmpty(sample))
-        {
-            _faInput = sample;
-            TraceFa();
-        }
-    }
+    private void OnDfaSamplePicked(ChangeEventArgs e) =>
+        HandleSamplePicked(e, s => { _faInput = s; TraceFa(); });
 
     private void BuildCustomDfa()
     {
+        PushUndoSnapshot();
         _faSourceKind = "auto";
         _dfaExampleKey = CustomKey;
         BuildFaFromSpec(updateSamples: true);
@@ -2764,42 +2372,15 @@
 
     private DiagramScene? CurrentNfaScene => CurrentNfaStep?.State.Scene ?? _lastValidNfaScene;
 
-    private void OnNfaExampleChanged(ChangeEventArgs e)
-    {
-        var key = e.Value?.ToString();
-        if (string.IsNullOrWhiteSpace(key)) return;
-        if (key == CustomKey)
-        {
-            _nfaExampleKey = CustomKey;
-            _nfaSourceKind = "auto";
-            _nfaDrawerOpen = true;
-            return;
-        }
-        if (key == CreateCustomKey)
-        {
-            _examplePickerGen++;
-            _nfaExampleKey = CustomKey;
-            _nfaSourceKind = "auto";
-            _nfaSpecText = string.Empty;
-            _nfaAlphabetText = string.Empty;
-            _nfaError = null;
-            _nfaDrawerOpen = true;
-            return;
-        }
-        if (key == EditCustomKey)
-        {
-            _examplePickerGen++;
-            _nfaSourceKind = "auto";
-            _nfaDrawerOpen = true;
-            return;
-        }
-        if (IsSavedKey(key))
-        {
-            LoadSavedFaIntoNfa(GetSavedId(key)!);
-            return;
-        }
-        SelectNfaExample(key, recordRecent: true);
-    }
+    private void OnNfaExampleChanged(ChangeEventArgs e) =>
+        HandleExampleChanged(
+            e,
+            () => _nfaExampleKey = CustomKey,
+            () => _nfaDrawerOpen = true,
+            () => { _nfaSpecText = string.Empty; _nfaAlphabetText = string.Empty; _nfaError = null; },
+            LoadSavedFaIntoNfa,
+            key => SelectNfaExample(key, recordRecent: true),
+            () => _nfaSourceKind = "auto");
 
     private void LoadSavedFaIntoNfa(string id)
     {
@@ -2819,6 +2400,7 @@
     {
         var ex = NfaExamples.FirstOrDefault(x => x.Key == key);
         if (ex is null) return;
+        PushUndoSnapshot();
 
         _nfaExampleKey = ex.Key;
         _nfaDrawerOpen = false;
@@ -2841,13 +2423,7 @@
         TraceNfa();
     }
 
-    private void OnNfaInputKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter")
-        {
-            TraceNfa();
-        }
-    }
+    private void OnNfaInputKeyDown(KeyboardEventArgs e) => HandleEnterKey(e, TraceNfa);
 
     private void ClearNfaInput()
     {
@@ -2855,19 +2431,12 @@
         TraceNfa();
     }
 
-    private void OnNfaSamplePicked(ChangeEventArgs e)
-    {
-        var sample = e.Value?.ToString();
-        _samplePickerGen++;
-        if (!string.IsNullOrEmpty(sample))
-        {
-            _nfaInput = sample;
-            TraceNfa();
-        }
-    }
+    private void OnNfaSamplePicked(ChangeEventArgs e) =>
+        HandleSamplePicked(e, s => { _nfaInput = s; TraceNfa(); });
 
     private void BuildCustomNfa()
     {
+        PushUndoSnapshot();
         _nfaSourceKind = "auto";
         _nfaExampleKey = CustomKey;
         BuildNfaFromSpec(updateSamples: true);
@@ -3012,101 +2581,106 @@
         _activeMode = StudioMode.Cfg;
     }
 
-    private void CompareWithSecondFa()
+    private void ClearDfaDiagram()
     {
-        if (_faMinDfa is null) return;
-        try
-        {
-            _faCompareError = null;
-            var compiled = LanguageSpecCompiler.Compile(_faCompareSpec, LanguageSpecMode.Auto, _faMinDfa.OrderedAlphabet);
-            if (compiled.MinimalDfa is null)
-            {
-                _faCompareError = "Second specification must be a regular expression or Boolean regular constraint.";
-                return;
-            }
-            _faCompareDfa = compiled.MinimalDfa;
-            _faCompareEquiv = FaOperations.AreEquivalent(_faMinDfa, _faCompareDfa);
-            _faCompareSub12 = FaOperations.IsSubsetOf(_faMinDfa, _faCompareDfa);
-            _faCompareSub21 = FaOperations.IsSubsetOf(_faCompareDfa, _faMinDfa);
-        }
-        catch (Exception ex)
-        {
-            _faCompareError = ex.Message;
-        }
+        PushUndoSnapshot();
+        _dfaExampleKey = CustomKey;
+        _faSpecText = string.Empty;
+        _faAlphabetText = string.Empty;
+        _faInput = string.Empty;
+        _faSampleInputs = Array.Empty<string>();
+        _faError = null;
+        _faMinDfa = null;
+        _faTimeline = null;
+        _lastValidFaScene = null;
+        _faStepIndex = 0;
     }
 
-    private void CombineFa(string op)
+    private void ClearNfaDiagram()
     {
-        if (_faMinDfa is null || _faCompareDfa is null) return;
-        _faMinDfa = op switch
-        {
-            "union" => FaOperations.Union(_faMinDfa, _faCompareDfa),
-            "intersect" => FaOperations.Intersection(_faMinDfa, _faCompareDfa),
-            "diff" => FaOperations.Difference(_faMinDfa, _faCompareDfa),
-            "concat" => FaOperations.Concatenation(_faMinDfa, _faCompareDfa),
-            _ => _faMinDfa
-        };
-        _dfaExampleKey = CustomKey;
-        TraceFa();
+        PushUndoSnapshot();
+        _nfaExampleKey = CustomKey;
+        _nfaSpecText = string.Empty;
+        _nfaAlphabetText = string.Empty;
+        _nfaInput = string.Empty;
+        _nfaSampleInputs = Array.Empty<string>();
+        _nfaError = null;
+        _currentNfa = null;
+        _nfaRequiredDeterminization = false;
+        _nfaDeterminizationReason = null;
+        _nfaSubsetMap = null;
+        _nfaTimeline = null;
+        _lastValidNfaScene = null;
+        _nfaStepIndex = 0;
+    }
+
+    private void ClearCfgDiagram()
+    {
+        PushUndoSnapshot();
+        CancelDebounce(ref _cfgDebounceCts);
+        _cfgExampleKey = CustomKey;
+        _cfgShowParseTree = false;
+        _cfgSynthSpec = string.Empty;
+        _cfgSynthAlphabet = string.Empty;
+        _cfgSynthError = null;
+        _cfgText = string.Empty;
+        _cfgInput = string.Empty;
+        _cfgSampleInputs = Array.Empty<string>();
+        _cfgError = null;
+        _currentCfg = null;
+        _cfgParseResult = null;
+        _cfgStepIndex = 0;
+    }
+
+    private void ClearTmDiagram()
+    {
+        PushUndoSnapshot();
+        CancelDebounce(ref _tmDebounceCts);
+        _tmExampleKey = CustomKey;
+        _tmSynthSpec = string.Empty;
+        _tmSynthAlphabet = string.Empty;
+        _tmSynthError = null;
+        _tmDslText = string.Empty;
+        _tmInput = string.Empty;
+        _tmSampleInputs = Array.Empty<string>();
+        _tmError = null;
+        _tmCompiled = null;
+        _tmTrace = null;
+        _lastValidTmScene = null;
+        _tmStepIndex = 0;
     }
 
     // ==================== CFG MODE ====================
 
-    private void OnCfgExampleChanged(ChangeEventArgs e)
-    {
-        var key = e.Value?.ToString();
-        if (string.IsNullOrWhiteSpace(key)) return;
-        if (key == CustomKey)
-        {
-            _cfgExampleKey = CustomKey;
-            _cfgDrawerOpen = true;
-            return;
-        }
-        if (key == CreateCustomKey)
-        {
-            _examplePickerGen++;
-            _cfgExampleKey = CustomKey;
-            _cfgSynthSpec = string.Empty;
-            _cfgSynthAlphabet = string.Empty;
-            _cfgSynthError = null;
-            _cfgDrawerOpen = true;
-            return;
-        }
-        if (key == EditCustomKey)
-        {
-            _examplePickerGen++;
-            _cfgDrawerOpen = true;
-            return;
-        }
-        if (IsSavedKey(key))
-        {
-            LoadSavedCfgRule(GetSavedId(key)!);
-            return;
-        }
-        SelectCfgExample(key, recordRecent: true);
-    }
+    private void OnCfgExampleChanged(ChangeEventArgs e) =>
+        HandleExampleChanged(
+            e,
+            () => _cfgExampleKey = CustomKey,
+            () => _cfgDrawerOpen = true,
+            () => { _cfgSynthSpec = string.Empty; _cfgSynthAlphabet = string.Empty; _cfgSynthError = null; },
+            LoadSavedCfgRule,
+            key => SelectCfgExample(key, recordRecent: true));
 
-    private void LoadSavedCfgRule(string id)
-    {
-        var saved = AppState.SavedConstraints.FirstOrDefault(c => c.Id == id);
-        if (saved is null) return;
-        _cfgSynthSpec = saved.Spec;
-        _cfgSynthAlphabet = saved.Alphabet ?? string.Empty;
-        SynthesizeCustomCfg();
-        if (string.IsNullOrEmpty(_cfgSynthError))
-        {
-            _cfgExampleKey = $"{SavedPrefix}{saved.Id}";
-            _cfgDrawerOpen = false;
-            if (!string.IsNullOrEmpty(saved.DefaultInput)) _cfgInput = saved.DefaultInput;
-            if (saved.Samples.Count > 0) _cfgSampleInputs = saved.Samples;
-            TraceCfgInput();
-        }
-    }
+    private void LoadSavedCfgRule(string id) =>
+        LoadSavedSynthesizedRule(
+            id,
+            (spec, alpha) => { _cfgSynthSpec = spec; _cfgSynthAlphabet = alpha; },
+            SynthesizeCustomCfg,
+            () => _cfgSynthError,
+            saved =>
+            {
+                _cfgExampleKey = $"{SavedPrefix}{saved.Id}";
+                _cfgDrawerOpen = false;
+                if (!string.IsNullOrEmpty(saved.DefaultInput)) _cfgInput = saved.DefaultInput;
+                if (saved.Samples.Count > 0) _cfgSampleInputs = saved.Samples;
+                TraceCfgInput();
+            });
 
     private void SelectCfgExample(string key, bool recordRecent)
     {
         var ex = CfgExamples.FirstOrDefault(x => x.Key == key);
         if (ex is null) return;
+        PushUndoSnapshot();
 
         CancelDebounce(ref _cfgDebounceCts);
         _cfgExampleKey = ex.Key;
@@ -3144,13 +2718,7 @@
         ScheduleDebounced(ref _cfgDebounceCts, TraceCfgInput);
     }
 
-    private void OnCfgInputKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter")
-        {
-            RunCfgInputImmediate();
-        }
-    }
+    private void OnCfgInputKeyDown(KeyboardEventArgs e) => HandleEnterKey(e, RunCfgInputImmediate);
 
     private void RunCfgInputImmediate()
     {
@@ -3165,20 +2733,12 @@
         TraceCfgInput();
     }
 
-    private void OnCfgSamplePicked(ChangeEventArgs e)
-    {
-        var sample = e.Value?.ToString();
-        _samplePickerGen++;
-        if (!string.IsNullOrEmpty(sample))
-        {
-            CancelDebounce(ref _cfgDebounceCts);
-            _cfgInput = sample;
-            TraceCfgInput();
-        }
-    }
+    private void OnCfgSamplePicked(ChangeEventArgs e) =>
+        HandleSamplePicked(e, s => { CancelDebounce(ref _cfgDebounceCts); _cfgInput = s; TraceCfgInput(); });
 
     private void SynthesizeCustomCfg()
     {
+        PushUndoSnapshot();
         try
         {
             _cfgSynthError = null;
@@ -3207,6 +2767,7 @@
 
     private void ApplyCustomCfgText()
     {
+        PushUndoSnapshot();
         CancelDebounce(ref _cfgDebounceCts);
         _cfgExampleKey = CustomKey;
         ParseCfgAndInput();
@@ -3278,61 +2839,35 @@
 
     // ==================== PDA MODE ====================
 
-    private void OnPdaExampleChanged(ChangeEventArgs e)
-    {
-        var key = e.Value?.ToString();
-        if (string.IsNullOrWhiteSpace(key)) return;
-        if (key == CustomKey)
-        {
-            _pdaExampleKey = CustomKey;
-            _pdaDrawerOpen = true;
-            return;
-        }
-        if (key == CreateCustomKey)
-        {
-            _examplePickerGen++;
-            _pdaExampleKey = CustomKey;
-            _pdaSynthSpec = string.Empty;
-            _pdaSynthAlphabet = string.Empty;
-            _pdaSynthError = null;
-            _pdaDrawerOpen = true;
-            return;
-        }
-        if (key == EditCustomKey)
-        {
-            _examplePickerGen++;
-            _pdaDrawerOpen = true;
-            return;
-        }
-        if (IsSavedKey(key))
-        {
-            LoadSavedPdaRule(GetSavedId(key)!);
-            return;
-        }
-        SelectPdaExample(key, recordRecent: true);
-    }
+    private void OnPdaExampleChanged(ChangeEventArgs e) =>
+        HandleExampleChanged(
+            e,
+            () => _pdaExampleKey = CustomKey,
+            () => _pdaDrawerOpen = true,
+            () => { _pdaSynthSpec = string.Empty; _pdaSynthAlphabet = string.Empty; _pdaSynthError = null; },
+            LoadSavedPdaRule,
+            key => SelectPdaExample(key, recordRecent: true));
 
-    private void LoadSavedPdaRule(string id)
-    {
-        var saved = AppState.SavedConstraints.FirstOrDefault(c => c.Id == id);
-        if (saved is null) return;
-        _pdaSynthSpec = saved.Spec;
-        _pdaSynthAlphabet = saved.Alphabet ?? string.Empty;
-        SynthesizeCustomPda();
-        if (string.IsNullOrEmpty(_pdaSynthError))
-        {
-            _pdaExampleKey = $"{SavedPrefix}{saved.Id}";
-            _pdaDrawerOpen = false;
-            if (!string.IsNullOrEmpty(saved.DefaultInput)) _pdaInput = saved.DefaultInput;
-            if (saved.Samples.Count > 0) _pdaSampleInputs = saved.Samples;
-            TracePda();
-        }
-    }
+    private void LoadSavedPdaRule(string id) =>
+        LoadSavedSynthesizedRule(
+            id,
+            (spec, alpha) => { _pdaSynthSpec = spec; _pdaSynthAlphabet = alpha; },
+            SynthesizeCustomPda,
+            () => _pdaSynthError,
+            saved =>
+            {
+                _pdaExampleKey = $"{SavedPrefix}{saved.Id}";
+                _pdaDrawerOpen = false;
+                if (!string.IsNullOrEmpty(saved.DefaultInput)) _pdaInput = saved.DefaultInput;
+                if (saved.Samples.Count > 0) _pdaSampleInputs = saved.Samples;
+                TracePda();
+            });
 
     private void SelectPdaExample(string key, bool recordRecent)
     {
         var ex = PdaExamples.FirstOrDefault(x => x.Key == key);
         if (ex is null) return;
+        PushUndoSnapshot();
 
         CancelDebounce(ref _pdaDebounceCts);
         _pdaExampleKey = ex.Key;
@@ -3371,13 +2906,7 @@
         ScheduleDebounced(ref _pdaDebounceCts, TracePda);
     }
 
-    private void OnPdaInputKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter")
-        {
-            RunPdaInputImmediate();
-        }
-    }
+    private void OnPdaInputKeyDown(KeyboardEventArgs e) => HandleEnterKey(e, RunPdaInputImmediate);
 
     private void RunPdaInputImmediate()
     {
@@ -3392,20 +2921,12 @@
         TracePda();
     }
 
-    private void OnPdaSamplePicked(ChangeEventArgs e)
-    {
-        var sample = e.Value?.ToString();
-        _samplePickerGen++;
-        if (!string.IsNullOrEmpty(sample))
-        {
-            CancelDebounce(ref _pdaDebounceCts);
-            _pdaInput = sample;
-            TracePda();
-        }
-    }
+    private void OnPdaSamplePicked(ChangeEventArgs e) =>
+        HandleSamplePicked(e, s => { CancelDebounce(ref _pdaDebounceCts); _pdaInput = s; TracePda(); });
 
     private void SynthesizeCustomPda()
     {
+        PushUndoSnapshot();
         try
         {
             _pdaSynthError = null;
@@ -3435,6 +2956,7 @@
 
     private void ApplyCustomPdaTransitions()
     {
+        PushUndoSnapshot();
         CancelDebounce(ref _pdaDebounceCts);
         _pdaExampleKey = CustomKey;
         ParseAndTracePda();
@@ -3471,9 +2993,7 @@
 
     // ==================== TURING MACHINE MODE ====================
 
-    private int CurrentTmTotalSteps => _tmTrace is null
-        ? 0
-        : _tmMicroMode ? _tmTrace.MicroTrace.Count : _tmTrace.MacroTimeline.Steps.Count;
+    private int CurrentTmTotalSteps => _tmTrace?.MacroTimeline.Steps.Count ?? 0;
 
     private TapeSnapshot CurrentTmTapeSnapshot
     {
@@ -3481,14 +3001,7 @@
         {
             if (_tmTrace is null)
             {
-                return new("—", "No trace available", "##", 1);
-            }
-
-            if (_tmMicroMode && _tmTrace.MicroTrace.Count > 0)
-            {
-                var idx = System.Math.Clamp(_tmStepIndex, 0, _tmTrace.MicroTrace.Count - 1);
-                var ms = _tmTrace.MicroTrace[idx];
-                return new(ms.State, ms.TransitionText, ms.Tape, ms.HeadIndex);
+                return new("—", "No Turing Machine loaded", "##", 1);
             }
 
             if (_tmTrace.MacroTimeline.Steps.Count > 0)
@@ -3507,7 +3020,7 @@
         get
         {
             if (_tmTrace is null) return _lastValidTmScene;
-            if (!_tmMicroMode && _tmTrace.MacroTimeline.Steps.Count > 0)
+            if (_tmTrace.MacroTimeline.Steps.Count > 0)
             {
                 var idx = System.Math.Clamp(_tmStepIndex, 0, _tmTrace.MacroTimeline.Steps.Count - 1);
                 var scene = _tmTrace.MacroTimeline.Steps[idx].State.SchemaScene;
@@ -3518,61 +3031,35 @@
         }
     }
 
-    private void OnTmExampleChanged(ChangeEventArgs e)
-    {
-        var key = e.Value?.ToString();
-        if (string.IsNullOrWhiteSpace(key)) return;
-        if (key == CustomKey)
-        {
-            _tmExampleKey = CustomKey;
-            _tmDrawerOpen = true;
-            return;
-        }
-        if (key == CreateCustomKey)
-        {
-            _examplePickerGen++;
-            _tmExampleKey = CustomKey;
-            _tmSynthSpec = string.Empty;
-            _tmSynthAlphabet = string.Empty;
-            _tmSynthError = null;
-            _tmDrawerOpen = true;
-            return;
-        }
-        if (key == EditCustomKey)
-        {
-            _examplePickerGen++;
-            _tmDrawerOpen = true;
-            return;
-        }
-        if (IsSavedKey(key))
-        {
-            LoadSavedTmRule(GetSavedId(key)!);
-            return;
-        }
-        SelectTmExample(key, recordRecent: true);
-    }
+    private void OnTmExampleChanged(ChangeEventArgs e) =>
+        HandleExampleChanged(
+            e,
+            () => _tmExampleKey = CustomKey,
+            () => _tmDrawerOpen = true,
+            () => { _tmSynthSpec = string.Empty; _tmSynthAlphabet = string.Empty; _tmSynthError = null; },
+            LoadSavedTmRule,
+            key => SelectTmExample(key, recordRecent: true));
 
-    private void LoadSavedTmRule(string id)
-    {
-        var saved = AppState.SavedConstraints.FirstOrDefault(c => c.Id == id);
-        if (saved is null) return;
-        _tmSynthSpec = saved.Spec;
-        _tmSynthAlphabet = saved.Alphabet ?? string.Empty;
-        SynthesizeCustomTm();
-        if (string.IsNullOrEmpty(_tmSynthError))
-        {
-            _tmExampleKey = $"{SavedPrefix}{saved.Id}";
-            _tmDrawerOpen = false;
-            if (!string.IsNullOrEmpty(saved.DefaultInput)) _tmInput = saved.DefaultInput;
-            if (saved.Samples.Count > 0) _tmSampleInputs = saved.Samples;
-            RunTmTrace();
-        }
-    }
+    private void LoadSavedTmRule(string id) =>
+        LoadSavedSynthesizedRule(
+            id,
+            (spec, alpha) => { _tmSynthSpec = spec; _tmSynthAlphabet = alpha; },
+            SynthesizeCustomTm,
+            () => _tmSynthError,
+            saved =>
+            {
+                _tmExampleKey = $"{SavedPrefix}{saved.Id}";
+                _tmDrawerOpen = false;
+                if (!string.IsNullOrEmpty(saved.DefaultInput)) _tmInput = saved.DefaultInput;
+                if (saved.Samples.Count > 0) _tmSampleInputs = saved.Samples;
+                RunTmTrace();
+            });
 
     private void SelectTmExample(string key, bool recordRecent)
     {
         var ex = TmExamples.FirstOrDefault(x => x.Key == key);
         if (ex is null) return;
+        PushUndoSnapshot();
 
         CancelDebounce(ref _tmDebounceCts);
         _tmExampleKey = ex.Key;
@@ -3617,13 +3104,7 @@
         ScheduleDebounced(ref _tmDebounceCts, RunTmTrace);
     }
 
-    private void OnTmInputKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter")
-        {
-            RunTmInputImmediate();
-        }
-    }
+    private void OnTmInputKeyDown(KeyboardEventArgs e) => HandleEnterKey(e, RunTmInputImmediate);
 
     private void RunTmInputImmediate()
     {
@@ -3638,20 +3119,12 @@
         RunTmTrace();
     }
 
-    private void OnTmSamplePicked(ChangeEventArgs e)
-    {
-        var sample = e.Value?.ToString();
-        _samplePickerGen++;
-        if (!string.IsNullOrEmpty(sample))
-        {
-            CancelDebounce(ref _tmDebounceCts);
-            _tmInput = sample;
-            RunTmTrace();
-        }
-    }
+    private void OnTmSamplePicked(ChangeEventArgs e) =>
+        HandleSamplePicked(e, s => { CancelDebounce(ref _tmDebounceCts); _tmInput = s; RunTmTrace(); });
 
     private void SynthesizeCustomTm()
     {
+        PushUndoSnapshot();
         try
         {
             _tmSynthError = null;
@@ -3672,13 +3145,6 @@
         {
             _tmSynthError = ex.Message;
         }
-    }
-
-    private void ApplyCustomTmDsl()
-    {
-        CancelDebounce(ref _tmDebounceCts);
-        _tmExampleKey = CustomKey;
-        CompileAndRunTmDsl();
     }
 
     private void CompileAndRunTmDsl()
@@ -3716,6 +3182,7 @@
     {
         if (Enum.TryParse<HeadStartMode>(e.Value?.ToString(), out var mode))
         {
+            PushUndoSnapshot();
             _tmHeadStart = mode;
             RunTmTrace();
         }
@@ -3724,6 +3191,7 @@
     private void SetTmScanDirection(TmScanDirection direction)
     {
         if (_tmScanDirection == direction) return;
+        PushUndoSnapshot();
         _tmScanDirection = direction;
         CancelDebounce(ref _tmDebounceCts);
 
@@ -3781,16 +3249,4 @@
             direction),
         _ => null
     };
-
-    private void SwitchTmGranularity(bool micro)
-    {
-        _tmMicroMode = micro;
-        _tmStepIndex = 0;
-    }
-
-    private async Task ExportTmTable()
-    {
-        if (_tmCompiled is null) return;
-        await JS.InvokeVoidAsync("SuperCs.storage.downloadTextFile", "turing-machine-table.txt", _tmCompiled.Machine.ToTransitionTableText(), "text/plain;charset=utf-8");
-    }
 }

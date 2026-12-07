@@ -833,7 +833,7 @@ public static class TmSchemaCompiler
                 Label: n.Label,
                 Shape: NodeShapes.SchemaNode,
                 SemanticState: sem,
-                SubLabel: n.Id,
+                SubLabel: null,
                 Badge: isStart ? ">" : null,
                 IsStart: isStart,
                 IsAccepting: false,

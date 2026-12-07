@@ -29,13 +29,13 @@ function createEl(tag, attrs = {}) {
   return el;
 }
 
-function semanticColors(state) {
+function semanticColors(state, isAccepting = false) {
   switch (state) {
     case "active":
       return { fill: "var(--pill-warning-bg)", stroke: "var(--warning)", ink: "var(--text)", strokeWidth: 2.5 };
     case "accepted":
     case "visited":
-      return { fill: "var(--pill-positive-bg)", stroke: "var(--positive)", ink: "var(--pill-positive-ink)", strokeWidth: 2 };
+      return { fill: "var(--pill-positive-bg)", stroke: "var(--positive)", ink: "var(--pill-positive-ink)", strokeWidth: 2.2 };
     case "rejected":
     case "violation":
       return { fill: "var(--pill-negative-bg)", stroke: "var(--negative)", ink: "var(--pill-negative-ink)", strokeWidth: 2.2 };
@@ -790,7 +790,27 @@ function killMotionTweens(st) {
 
 export function renderScene(container, scene, snap = false) {
   const st = instances.get(container);
-  if (!st || !scene) return;
+  if (!st) return;
+  if (!scene) {
+    killMotionTweens(st);
+    st.edgesLayer.innerHTML = "";
+    st.edgesLayer.classList.remove("svg-edges-hovering");
+    st.nodesLayer.innerHTML = "";
+    st.effectsLayer.innerHTML = "";
+    st.connectPreviewGroup = null;
+    st.renderedEdgeMeta.clear();
+    st.nodePositions.clear();
+    st.customOffsets.clear();
+    st.edgeStyles.clear();
+    st.edgeWaypoints.clear();
+    st.localSelectedEdgeId = null;
+    st.selectedWaypoint = null;
+    st.userInteracted = false;
+    st.lastScene = null;
+    st.lastOverlayTag = null;
+    st.lastViewBox = null;
+    return;
+  }
 
   const isFirstRender = !st.lastScene;
   const overlayChanged = st.lastOverlayTag !== (scene.overlayTag || null);
@@ -1010,7 +1030,8 @@ export function renderScene(container, scene, snap = false) {
 
   // Render nodes with smooth GSAP coordinate interpolation from previous positions
   for (const n of resolved.values()) {
-    const colors = semanticColors(n.semanticState);
+    const isAccepting = Boolean(n.isAccepting || n.shape === "double-circle");
+    const colors = semanticColors(n.semanticState, isAccepting);
     const isSelectedNode = st.options.enableSelection && st.options.selectedNodeId === n.id && n.shape !== "sentinel";
     const g = createEl("g", {
       "data-node-id": n.id,
@@ -1513,8 +1534,8 @@ function drawNodeShape(g, n, colors, idPrefix = "") {
         cy: 0,
         r: r - 4.5,
         fill: "none",
-        stroke: colors.stroke,
-        "stroke-width": "1.5"
+        stroke: "var(--positive)",
+        "stroke-width": "1.8"
       }));
     }
     if (n.semanticState === "double-black") {

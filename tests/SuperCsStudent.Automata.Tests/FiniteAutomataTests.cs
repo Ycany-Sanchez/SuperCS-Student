@@ -413,4 +413,68 @@ public class FiniteAutomataTests
             }
         }
     }
+
+    [Fact]
+    public void NaturalLanguageSharedOrAndCompoundPositiveConstraints_StayPureNfaUnlessNegated()
+    {
+        var startsOrNfa = SuperCsStudent.Automata.Synthesis.LanguageSpecCompiler.CompileConstraintToNfa("starts with aba or bab");
+        Assert.False(startsOrNfa.RequiredDeterminization);
+        Assert.True(startsOrNfa.Nfa.Accepts("aba"));
+        Assert.True(startsOrNfa.Nfa.Accepts("bab"));
+        Assert.True(startsOrNfa.Nfa.Accepts("abab"));
+        Assert.False(startsOrNfa.Nfa.Accepts("aab"));
+        Assert.False(startsOrNfa.Nfa.Accepts("bba"));
+
+        const string compoundSpec = "starts with aaa ends with bbb and has contains aba or bab as substring";
+        var compoundNfa = SuperCsStudent.Automata.Synthesis.LanguageSpecCompiler.CompileConstraintToNfa(compoundSpec);
+        var compoundDfa = SuperCsStudent.Automata.Synthesis.LanguageSpecCompiler.CompileConstraintToDfa(compoundSpec);
+        Assert.False(compoundNfa.RequiredDeterminization);
+
+        Assert.True(compoundNfa.Nfa.Accepts("aaaababbb"));
+        Assert.True(compoundNfa.Nfa.Accepts("aaababbb"));
+        Assert.True(compoundNfa.Nfa.Accepts("aaabbabbb"));
+        Assert.False(compoundNfa.Nfa.Accepts("aaababb"));
+        Assert.False(compoundNfa.Nfa.Accepts("aaabbb"));
+        Assert.False(compoundNfa.Nfa.Accepts("aaabbbbbb"));
+        Assert.False(compoundNfa.Nfa.Accepts("abaabbb"));
+
+        // Exact language equivalence between pure NFA product and minimized DFA across all strings up to length 8
+        var q = new Queue<string>();
+        q.Enqueue("");
+        while (q.Count > 0)
+        {
+            var w = q.Dequeue();
+            var expected = w.StartsWith("aaa", StringComparison.Ordinal)
+                && w.EndsWith("bbb", StringComparison.Ordinal)
+                && (w.Contains("aba", StringComparison.Ordinal) || w.Contains("bab", StringComparison.Ordinal));
+            Assert.Equal(expected, compoundDfa.Accepts(w));
+            Assert.Equal(expected, compoundNfa.Nfa.Accepts(w));
+            if (w.Length < 8)
+            {
+                q.Enqueue(w + "a");
+                q.Enqueue(w + "b");
+            }
+        }
+
+        // Negated shared-verb OR must determinize to DFA
+        var negatedOrNfa = SuperCsStudent.Automata.Synthesis.LanguageSpecCompiler.CompileConstraintToNfa("does not start with aba or bab");
+        Assert.True(negatedOrNfa.RequiredDeterminization);
+        Assert.False(negatedOrNfa.Nfa.Accepts("aba"));
+        Assert.False(negatedOrNfa.Nfa.Accepts("bab"));
+        Assert.True(negatedOrNfa.Nfa.Accepts("aab"));
+        Assert.True(negatedOrNfa.Nfa.Accepts("bba"));
+
+        // Natural plural-verb negation: "starts with aaa and does not ends with bbb and contains aba"
+        var naturalNegExpr = "starts with aaa and does not ends with bbb and contains aba";
+        var naturalNegDfa = SuperCsStudent.Automata.Synthesis.LanguageSpecCompiler.CompileConstraintToDfa(naturalNegExpr);
+        var naturalNegNfa = SuperCsStudent.Automata.Synthesis.LanguageSpecCompiler.CompileConstraintToNfa(naturalNegExpr);
+        Assert.True(naturalNegNfa.RequiredDeterminization);
+        Assert.True(naturalNegDfa.Accepts("aaaba"));
+        Assert.True(naturalNegNfa.Nfa.Accepts("aaaba"));
+        Assert.True(naturalNegDfa.Accepts("aaababb"));
+        Assert.False(naturalNegDfa.Accepts("aaababbb"));
+        Assert.False(naturalNegNfa.Nfa.Accepts("aaababbb"));
+        Assert.False(naturalNegDfa.Accepts("aaaaaa"));
+        Assert.False(naturalNegDfa.Accepts("baaba"));
+    }
 }

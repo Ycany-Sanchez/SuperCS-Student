@@ -681,6 +681,13 @@ export function highlightBlock(container, blockId) {
   ws.highlightBlock(blockId || null);
 }
 
+export function undo(container) {
+  const ws = workspaces.get(container);
+  if (!ws) return false;
+  ws.undo(false);
+  return true;
+}
+
 export function disposeBlockly(container) {
   const ro = observers.get(container);
   if (ro) {

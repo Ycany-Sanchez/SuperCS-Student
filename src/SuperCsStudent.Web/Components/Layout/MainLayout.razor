@@ -6,20 +6,19 @@
 
 <div class="h-dvh w-full max-w-full overflow-hidden flex flex-col md:flex-row bp-frame">
     @* Desktop L-Frame Activity Rail (Auto-slim 56px on studios to maximize canvas space; expandable anytime) *@
-    <aside class="hidden md:flex flex-col shrink-0 transition-[width] duration-150 select-none @(EffectiveSidebarCollapsed ? "w-14" : "w-56")"
+    <aside class="hidden md:flex flex-col shrink-0 transition-[width] duration-150 select-none @(EffectiveSidebarCollapsed ? "w-14" : "w-60")"
            aria-label="Primary navigation">
-        <div class="h-11 px-2.5 flex items-center @(EffectiveSidebarCollapsed ? "justify-center" : "justify-between")">
-            <a href="/" class="flex items-center gap-2.5 min-w-0" title="Super CS Student">
-                <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke="var(--accent)" stroke-width="1.75" />
-                    <circle cx="8" cy="9" r="2.2" fill="var(--accent)" />
-                    <circle cx="16" cy="9" r="2.2" stroke="var(--accent)" stroke-width="1.6" />
-                    <circle cx="12" cy="16" r="2.2" fill="var(--text)" />
-                    <path d="M10.2 9h3.6M9.1 10.9l2 3.3M14.9 10.9l-2 3.3" stroke="var(--accent)" stroke-width="1.35" />
+        <div class="h-12 px-2.5 flex items-center @(EffectiveSidebarCollapsed ? "justify-center" : "justify-between")">
+            <a href="/" class="flex items-center gap-2.5 min-w-0 group" title="Super CS Student">
+                <svg class="w-7 h-7 shrink-0" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+                    <rect x="2" y="2" width="11" height="11" rx="5.5" fill="var(--toy-cobalt)" />
+                    <rect x="15" y="2" width="11" height="11" rx="3" fill="var(--toy-lime)" />
+                    <path d="M2 20.5C2 17.46 4.46 15 7.5 15H13V26H7.5C4.46 26 2 23.54 2 20.5Z" fill="var(--toy-pink)" />
+                    <rect x="15" y="15" width="11" height="11" rx="5.5" fill="var(--toy-olive)" stroke="var(--border)" stroke-width="1" />
                 </svg>
                 @if (!EffectiveSidebarCollapsed)
                 {
-                    <span class="text-[13.5px] font-semibold tracking-tight truncate" style="color: var(--text);">Super CS Student</span>
+                    <span class="font-display text-[15px] font-bold tracking-tight truncate" style="color: var(--text);">Super CS</span>
                 }
             </a>
             @if (!EffectiveSidebarCollapsed)
@@ -80,7 +79,7 @@
                 }
                 @if (!EffectiveSidebarCollapsed)
                 {
-                    <span>@(AppState.IsDark ? "Porcelain light" : "Obsidian dark")</span>
+                    <span>@(AppState.IsDark ? "Atelier light" : "Carbon dark")</span>
                 }
             </button>
 
@@ -103,35 +102,9 @@
     <div class="flex-1 flex flex-col min-w-0 min-h-0">
         <header class="h-11 px-3 md:px-4 flex items-center justify-between gap-3 shrink-0">
             <div class="flex items-center gap-2.5 min-w-0">
-                <button type="button" class="md:hidden bp-btn-ghost !h-8 !w-8 !p-0" @onclick="() => _mobileMenuOpen = !_mobileMenuOpen" aria-label="Toggle navigation menu">
-                    <svg class="w-5 h-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h14M3 10h14M3 14h14" stroke-linecap="round" /></svg>
-                </button>
                 <span class="text-xs font-medium truncate" style="color: var(--muted);">@CurrentBreadcrumb</span>
             </div>
-
-            <div class="flex items-center gap-2">
-                <button type="button"
-                        class="h-7 px-2.5 rounded-md flex items-center gap-2 text-xs transition-colors cursor-pointer"
-                        style="background: var(--surface); border: 1px solid var(--border); color: var(--muted);"
-                        aria-label="Open command palette"
-                        @onclick="() => AppState.SetCommandPalette(true)">
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L13.5 13.5" stroke-linecap="round" /></svg>
-                    <span class="hidden sm:inline">Search presets &amp; studios</span>
-                    <span class="bp-kbd">⌘K</span>
-                </button>
-            </div>
         </header>
-
-        @* Mobile Drawer *@
-        @if (_mobileMenuOpen)
-        {
-            <div class="md:hidden px-3 pb-3 space-y-1">
-                @RenderNavLink("/", "Studio Hub", "hub")
-                @RenderNavLink("/automata", "Automata & Languages", "automata")
-                @RenderNavLink("/daa", "Runtime Analyzer", "daa")
-                @RenderNavLink("/structures", "Trees & Graphs", "structures")
-            </div>
-        }
 
         <main class="flex-1 min-w-0 min-h-0 md:mr-2 md:mb-2 overflow-hidden bp-sheet flex flex-col">
             @Body
@@ -143,7 +116,6 @@
 <SettingsDrawer />
 
 @code {
-    private bool _mobileMenuOpen;
     private bool? _userSidebarOverride;
     private DotNetObjectReference<MainLayout>? _selfRef;
     private IJSObjectReference? _shortcutHandle;
@@ -207,6 +179,12 @@
         AppState.SetCommandPalette(!AppState.CommandPaletteOpen);
     }
 
+    [JSInvokable]
+    public void OnUndoShortcut()
+    {
+        AppState.RequestUndo();
+    }
+
     private async Task ToggleTheme()
     {
         var next = AppState.IsDark ? "light" : "dark";
@@ -217,32 +195,34 @@
     private RenderFragment RenderNavLink(string href, string label, string icon) => builder =>
     {
         var active = string.Equals(CurrentPath, href, StringComparison.OrdinalIgnoreCase);
-        var slim = EffectiveSidebarCollapsed && !_mobileMenuOpen;
+        var slim = EffectiveSidebarCollapsed;
         builder.OpenElement(0, "a");
         builder.AddAttribute(1, "href", href);
         builder.AddAttribute(2, "title", label);
         builder.AddAttribute(3, "aria-label", label);
-        builder.AddAttribute(4, "class", slim
-            ? "h-9 w-9 mx-auto rounded-lg flex items-center justify-center transition-colors"
-            : "h-8 px-2.5 rounded-lg flex items-center gap-2.5 text-[13px] transition-colors");
-        builder.AddAttribute(5, "style", active
-            ? "background: var(--active); color: var(--accent); font-weight: 600;"
-            : "color: var(--muted);");
-        builder.AddAttribute(6, "onclick", EventCallback.Factory.Create(this, () => _mobileMenuOpen = false));
-
-        builder.AddMarkupContent(7, icon switch
+        builder.AddAttribute(4, "data-active", active ? "true" : "false");
+        builder.AddAttribute(5, "data-tone", icon);
+        builder.AddAttribute(6, "class", slim
+            ? "toy-nav-item h-9 w-9 mx-auto rounded-full flex items-center justify-center"
+            : "toy-nav-item h-9 px-3 rounded-full flex items-center gap-2.5 text-[13px]");
+        if (!active)
         {
-            "hub" => """<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="9" y="2" width="5" height="5" rx="1.2"/><rect x="2" y="9" width="5" height="5" rx="1.2"/><rect x="9" y="9" width="5" height="5" rx="1.2"/></svg>""",
-            "automata" => """<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="4" cy="8" r="2.2"/><circle cx="12" cy="8" r="2.5"/><circle cx="12" cy="8" r="1.1"/><path d="M6.2 8h3.3"/></svg>""",
-            "daa" => """<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 12.5h11M4 10.5l2.8-3.2 2.4 1.6L13 4"/></svg>""",
-            _ => """<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="3.5" r="1.8"/><circle cx="3.8" cy="12" r="1.8"/><circle cx="12.2" cy="12" r="1.8"/><path d="M7.1 5.1L4.6 10.3M8.9 5.1l2.5 5.2"/></svg>"""
+            builder.AddAttribute(7, "style", "color: var(--muted);");
+        }
+
+        builder.AddMarkupContent(8, icon switch
+        {
+            "hub" => """<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65"><rect x="2" y="2" width="5" height="5" rx="1.5"/><rect x="9" y="2" width="5" height="5" rx="1.5"/><rect x="2" y="9" width="5" height="5" rx="1.5"/><rect x="9" y="9" width="5" height="5" rx="1.5"/></svg>""",
+            "automata" => """<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="4" cy="8" r="2.2"/><circle cx="12" cy="8" r="2.5"/><circle cx="12" cy="8" r="1.1"/><path d="M6.2 8h3.3"/></svg>""",
+            "daa" => """<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M2.5 12.5h11M4 10.5l2.8-3.2 2.4 1.6L13 4"/></svg>""",
+            _ => """<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="8" cy="3.5" r="1.8"/><circle cx="3.8" cy="12" r="1.8"/><circle cx="12.2" cy="12" r="1.8"/><path d="M7.1 5.1L4.6 10.3M8.9 5.1l2.5 5.2"/></svg>"""
         });
 
         if (!slim)
         {
-            builder.OpenElement(8, "span");
-            builder.AddAttribute(9, "class", "truncate");
-            builder.AddContent(10, label);
+            builder.OpenElement(9, "span");
+            builder.AddAttribute(10, "class", "truncate");
+            builder.AddContent(11, label);
             builder.CloseElement();
         }
         builder.CloseElement();

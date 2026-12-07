@@ -324,7 +324,7 @@ public static class AsymptoticAnalyzer
         return BigRational.FromInt((long)Math.Ceiling(ratio - 1e-12));
     }
 
-    private static bool TryExactLogInt(int value, int logBase, out int exponent)
+    internal static bool TryExactLogInt(int value, int logBase, out int exponent)
     {
         exponent = 0;
         if (logBase < 2 || value < 1) return false;

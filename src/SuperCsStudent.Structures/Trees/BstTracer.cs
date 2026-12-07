@@ -572,23 +572,14 @@ public sealed class BstTracer
         IReadOnlyList<string>? highlightedEdges = null,
         string? opCode = null,
         string? badge = null,
-        IReadOnlyDictionary<string, string>? stateOverrides = null)
-    {
-        var state = BuildSnapshot(title, stateOverrides);
-        return new TraceStep<TreeStepState>(
-            stepIndex,
-            title,
-            explanation,
-            activeLine,
-            state,
-            highlightedNodes,
-            highlightedEdges ?? Array.Empty<string>(),
-            opCode,
-            badge);
-    }
+        IReadOnlyDictionary<string, string>? stateOverrides = null) =>
+        TreeLayoutHelpers.CreateStep(
+            stepIndex, title, explanation, activeLine,
+            BuildSnapshot(title, stateOverrides),
+            highlightedNodes, highlightedEdges, opCode, badge);
 
     private static int CountNodes(BstNode? node) =>
-        node is null ? 0 : 1 + CountNodes(node.Left) + CountNodes(node.Right);
+        TreeLayoutHelpers.CountBinaryNodes(node, n => n.Left, n => n.Right);
 
     private static int ComputeHeight(BstNode? node, HeightConvention convention)
     {
@@ -597,20 +588,9 @@ public sealed class BstTracer
         return 1 + Math.Max(ComputeHeight(node.Left, convention), ComputeHeight(node.Right, convention));
     }
 
-    private static bool VerifySubtreeParents(BstNode node)
-    {
-        if (node.Left is not null && (node.Left.Parent != node || !VerifySubtreeParents(node.Left)))
-            return false;
-        if (node.Right is not null && (node.Right.Parent != node || !VerifySubtreeParents(node.Right)))
-            return false;
-        return true;
-    }
+    private static bool VerifySubtreeParents(BstNode node) =>
+        TreeLayoutHelpers.VerifyBinaryParents(node, n => n.Left, n => n.Right, n => n.Parent);
 
-    private static bool VerifyBstRange(BstNode? node, int? min, int? max)
-    {
-        if (node is null) return true;
-        if (min.HasValue && node.Key <= min.Value) return false;
-        if (max.HasValue && node.Key >= max.Value) return false;
-        return VerifyBstRange(node.Left, min, node.Key) && VerifyBstRange(node.Right, node.Key, max);
-    }
+    private static bool VerifyBstRange(BstNode? node, int? min, int? max) =>
+        TreeLayoutHelpers.VerifyBstRange(node, min, max, n => n.Key, n => n.Left, n => n.Right);
 }

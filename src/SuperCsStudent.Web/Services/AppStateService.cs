@@ -50,6 +50,9 @@ public sealed class AppStateService
     public List<SavedAutomataConstraint> SavedConstraints { get; } = new();
 
     public event Action? OnChange;
+    public event Action? OnUndoRequested;
+
+    public void RequestUndo() => OnUndoRequested?.Invoke();
 
     public void SaveCustomConstraint(SavedAutomataConstraint item)
     {

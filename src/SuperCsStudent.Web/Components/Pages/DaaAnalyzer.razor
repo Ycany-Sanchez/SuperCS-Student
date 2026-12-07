@@ -14,7 +14,10 @@
     @* Slim Studio Header (2 groups only, matching Automata Studio) *@
     <div class="px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0" style="border-bottom: 1px solid var(--border);">
         <div class="flex items-center gap-2.5 min-w-0 flex-wrap">
-            <h1 class="text-[15px] font-semibold tracking-tight whitespace-nowrap">Runtime Analyzer</h1>
+            <span class="w-6 h-6 rounded-t-full rounded-b-md inline-flex items-center justify-center shrink-0" style="background: var(--toy-lime); color: var(--toy-lime-ink);" aria-hidden="true">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 12.5h11M4 10.5l2.8-3.2 2.4 1.6L13 4"/></svg>
+            </span>
+            <h1 class="font-display text-[17px] font-bold tracking-tight whitespace-nowrap">Runtime Analyzer</h1>
             <div class="bp-seg" role="tablist" aria-label="Analyzer mode">
                 <button type="button"
                         class="bp-seg-btn"
@@ -180,18 +183,6 @@
                                         <span class="bp-pill @(_analysis.Asymptotic.IsTight ? "bp-pill-positive" : "bp-pill-neutral") font-mono !h-6 !px-2 !text-[11px]">
                                             @(_analysis.Asymptotic.IsTight ? _analysis.Asymptotic.BigTheta : "Θ: Not tight")
                                         </span>
-                                        <button type="button"
-                                                class="bp-btn-ghost !h-6 !px-1.5 text-[11px] font-mono"
-                                                title="Copy T(n) LaTeX"
-                                                @onclick="CopyHeadlineLatex">
-                                            @(_copiedLatex ? "Copied" : "LaTeX")
-                                        </button>
-                                        <button type="button"
-                                                class="bp-btn-ghost !h-6 !px-1.5 text-[11px] font-mono"
-                                                title="Export Markdown report"
-                                                @onclick="ExportReportMarkdown">
-                                            MD
-                                        </button>
                                     </div>
                                 }
                             </div>
@@ -790,7 +781,6 @@
     private string _lastNonRulesTab = "code";
     private bool _rulesTabOpen;
     private bool _fullCanvas;
-    private bool _copiedLatex;
     private bool _showInlineBadges;
     private string? _hoveredBlockId;
     private bool _needsChartRender;
@@ -842,6 +832,7 @@
     protected override void OnInitialized()
     {
         AppState.OnChange += OnAppStateChanged;
+        AppState.OnUndoRequested += HandleUndoRequested;
         var key = !string.IsNullOrEmpty(AppState.PendingPresetKey) && AlgorithmPresets.TryGet(AppState.PendingPresetKey, out _)
             ? AppState.PendingPresetKey!
             : AlgorithmPresets.Blank.Key;
@@ -1190,39 +1181,6 @@
         _chartRendered = true;
     }
 
-    private async Task CopyHeadlineLatex()
-    {
-        if (_analysis is null || ActiveCase is null) return;
-        var latex = $"T({_analysis.PrimaryVariable}) = {ActiveCase.Latex}";
-        await JS.InvokeAsync<bool>("SuperCs.storage.copyText", latex);
-        _copiedLatex = true;
-        StateHasChanged();
-        await Task.Delay(1400);
-        _copiedLatex = false;
-        StateHasChanged();
-    }
-
-    private async Task ExportReportMarkdown()
-    {
-        if (_analysis is null) return;
-        var lines = new List<string>
-        {
-            $"# Runtime Analysis: `{_analysis.FunctionName}`",
-            "",
-            $"- **Cost Profile**: `{ProfileDisplayLabel}`",
-            $"- **Worst Case**: `T({_analysis.PrimaryVariable}) = {_analysis.WorstCase.Plain}`",
-            $"- **Best Case**: `T({_analysis.PrimaryVariable}) = {_analysis.BestCase.Plain}`",
-            $"- **Asymptotic**: `{_analysis.Asymptotic.BigO}`, `{_analysis.Asymptotic.BigOmega}`, `Θ: {_analysis.Asymptotic.BigThetaDisplay}`",
-            "",
-            "## Derivation Steps"
-        };
-        foreach (var s in _analysis.WorstCase.DerivationSteps)
-        {
-            lines.Add($"- **{s.Label}**: `$${s.Latex}$$`");
-        }
-        await JS.InvokeVoidAsync("SuperCs.storage.downloadTextFile", $"{_analysis.FunctionName}-analysis.md", string.Join('\n', lines), "text/markdown;charset=utf-8");
-    }
-
     private RenderFragment RenderRecurrenceSummary(RecurrenceAnalysisResult rec) => @<div class="space-y-3">
         <div class="bp-card p-3.5 space-y-2">
             <div class="flex items-center justify-between gap-2">
@@ -1360,9 +1318,20 @@
         await InvokeAsync(StateHasChanged);
     }
 
+    private async void HandleUndoRequested()
+    {
+        if (_recurrenceDirectMode || !_blocklyMounted) return;
+        try
+        {
+            await JS.InvokeAsync<bool>("SuperCs.blockly.undo", _blocklyHost);
+        }
+        catch { }
+    }
+
     public async ValueTask DisposeAsync()
     {
         AppState.OnChange -= OnAppStateChanged;
+        AppState.OnUndoRequested -= HandleUndoRequested;
         if (_blocklyMounted)
         {
             try { await JS.InvokeVoidAsync("SuperCs.blockly.disposeBlockly", _blocklyHost); } catch { }

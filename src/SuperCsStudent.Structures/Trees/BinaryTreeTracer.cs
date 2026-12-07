@@ -621,20 +621,11 @@ public sealed class BinaryTreeTracer
         IReadOnlyList<string>? highlightedEdges = null,
         string? opCode = null,
         string? badge = null,
-        IReadOnlyDictionary<string, string>? stateOverrides = null)
-    {
-        var state = BuildSnapshot(title, stateOverrides);
-        return new TraceStep<TreeStepState>(
-            stepIndex,
-            title,
-            explanation,
-            activeLine,
-            state,
-            highlightedNodes,
-            highlightedEdges ?? Array.Empty<string>(),
-            opCode,
-            badge);
-    }
+        IReadOnlyDictionary<string, string>? stateOverrides = null) =>
+        TreeLayoutHelpers.CreateStep(
+            stepIndex, title, explanation, activeLine,
+            BuildSnapshot(title, stateOverrides),
+            highlightedNodes, highlightedEdges, opCode, badge);
 
     private static Dictionary<string, string> BuildVisitedMap(HashSet<string> visited, string activeId)
     {
@@ -660,7 +651,7 @@ public sealed class BinaryTreeTracer
     }
 
     private static int CountNodes(BinaryNode? node) =>
-        node is null ? 0 : 1 + CountNodes(node.Left) + CountNodes(node.Right);
+        TreeLayoutHelpers.CountBinaryNodes(node, n => n.Left, n => n.Right);
 
     private static int ComputeHeight(BinaryNode? node, HeightConvention convention)
     {
@@ -669,12 +660,6 @@ public sealed class BinaryTreeTracer
         return 1 + Math.Max(ComputeHeight(node.Left, convention), ComputeHeight(node.Right, convention));
     }
 
-    private static bool VerifySubtreeParents(BinaryNode node)
-    {
-        if (node.Left is not null && (node.Left.Parent != node || !VerifySubtreeParents(node.Left)))
-            return false;
-        if (node.Right is not null && (node.Right.Parent != node || !VerifySubtreeParents(node.Right)))
-            return false;
-        return true;
-    }
+    private static bool VerifySubtreeParents(BinaryNode node) =>
+        TreeLayoutHelpers.VerifyBinaryParents(node, n => n.Left, n => n.Right, n => n.Parent);
 }

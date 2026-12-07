@@ -726,20 +726,11 @@ public sealed class TwoFourTreeTracer
         IReadOnlyList<string>? highlightedEdges = null,
         string? opCode = null,
         string? badge = null,
-        IReadOnlyDictionary<string, string>? stateOverrides = null)
-    {
-        var state = BuildSnapshot(title, stateOverrides);
-        return new TraceStep<TreeStepState>(
-            stepIndex,
-            title,
-            explanation,
-            activeLine,
-            state,
-            highlightedNodes,
-            highlightedEdges ?? Array.Empty<string>(),
-            opCode,
-            badge);
-    }
+        IReadOnlyDictionary<string, string>? stateOverrides = null) =>
+        TreeLayoutHelpers.CreateStep(
+            stepIndex, title, explanation, activeLine,
+            BuildSnapshot(title, stateOverrides),
+            highlightedNodes, highlightedEdges, opCode, badge);
 
     private static int CountKeys(TwoFourNode? node)
     {

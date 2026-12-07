@@ -217,7 +217,7 @@ public static partial class RecurrenceAnalyzer
             string bigTheta;
             string bigThetaLatex;
 
-            if (TryExactLogInt(a, b, out var exactExp))
+            if (AsymptoticAnalyzer.TryExactLogInt(a, b, out var exactExp))
             {
                 var basis = BasisTerm.Variable("n", exactExp);
                 var (oP, oL) = AsymptoticAnalyzer.FormatAsymptoticClass(basis, "O", @"\mathcal{O}");
@@ -752,20 +752,6 @@ public static partial class RecurrenceAnalyzer
         var r = 1;
         for (var i = 0; i < exp; i++) r *= baseVal;
         return r;
-    }
-
-    private static bool TryExactLogInt(int arg, int logBase, out int exponent)
-    {
-        exponent = 0;
-        if (logBase <= 1 || arg <= 0) return false;
-        if (arg == 1) return true;
-        var cur = 1L;
-        while (cur < arg)
-        {
-            cur *= logBase;
-            exponent++;
-        }
-        return cur == arg;
     }
 
     private static void CollectRecursiveCalls(

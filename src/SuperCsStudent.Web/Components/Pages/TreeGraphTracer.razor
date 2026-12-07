@@ -1,4 +1,5 @@
 @page "/structures"
+@implements IDisposable
 @inject AppStateService AppState
 
 @using System.Text.Json
@@ -11,7 +12,10 @@
     @* Studio Header Bar *@
     <div class="px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0" style="border-bottom: 1px solid var(--border);">
         <div class="flex items-center gap-2.5 flex-wrap">
-            <h1 class="text-[15px] font-semibold tracking-tight whitespace-nowrap">Tree &amp; Graph Tracer</h1>
+            <span class="w-6 h-6 rounded-tr-xl rounded-tl-md rounded-b-md inline-flex items-center justify-center shrink-0" style="background: var(--toy-pink); color: var(--toy-pink-ink);" aria-hidden="true">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="3.5" r="1.7"/><circle cx="3.8" cy="12" r="1.7"/><circle cx="12.2" cy="12" r="1.7"/><path d="M7.1 5.1L4.6 10.3M8.9 5.1l2.5 5.2"/></svg>
+            </span>
+            <h1 class="font-display text-[17px] font-bold tracking-tight whitespace-nowrap">Tree &amp; Graph Tracer</h1>
 
             <div class="bp-seg flex-wrap" role="tablist" aria-label="Structure category">
                 @foreach (var cat in Categories)
@@ -245,7 +249,6 @@
             <button type="button" class="bp-btn-secondary !h-8 text-xs" @onclick="() => _graphEditorOpen = !_graphEditorOpen">
                 @(_graphEditorOpen ? "Hide Edge Editor" : "Edit Edges")
             </button>
-            <button type="button" class="bp-btn-ghost !h-8 text-xs" @onclick="ClearGraph">Clear</button>
         }
         else
         {
@@ -258,7 +261,6 @@
                    placeholder="Batch script: insert 52, 27, 35; delete 35; search 27"
                    @bind="_batchScript" />
             <button type="button" class="bp-btn-primary !h-8 text-xs" @onclick="RunTreeBatchScript">Run Script</button>
-            <button type="button" class="bp-btn-ghost !h-8 text-xs" @onclick="ClearTree">Clear</button>
             @if (_category == StructureCategory.RedBlack)
             {
                 <span class="w-px h-5" style="background: var(--border);"></span>
@@ -320,7 +322,8 @@
                                           OnSelectionChanged="HandleCanvasSelectionChanged"
                                           OnDeleteSelected="HandleCanvasDeleteSelected"
                                           OnCanvasDoubleClicked="HandleGraphCanvasDoubleClick"
-                                          ExportFileName="@($"{_category.ToString().ToLowerInvariant()}-trace.svg")" />
+                                          OnClear="ClearCurrentStructure"
+                                          ClearTitle="@(_category == StructureCategory.Graph ? "Clear graph" : "Clear tree")" />
 
                     @if (_category == StructureCategory.Graph)
                     {
@@ -391,8 +394,7 @@
                     <div class="relative min-h-[200px] min-w-0 overflow-hidden">
                         <InteractiveSvgCanvas @key="_rbCompareView"
                                               Scene="@ActiveCompareScene"
-                                              SnapMotion="@AppState.SnapMotion"
-                                              ExportFileName="@CompareExportFileName" />
+                                              SnapMotion="@AppState.SnapMotion" />
                     </div>
                 }
             </div>
@@ -785,10 +787,6 @@
         _rbCompareView != RedBlackCompareView.None &&
         ActiveCompareScene is not null;
 
-    private string CompareExportFileName => _rbCompareView == RedBlackCompareView.SplayTree
-        ? "rb-splay-compare.svg"
-        : "rb-24-isomorphism.svg";
-
     private string? ActiveStepTitle => _category == StructureCategory.Graph ? ActiveGraphStep?.Title : ActiveTreeStep?.Title;
     private string? ActiveStepExplanation => _category == StructureCategory.Graph ? ActiveGraphStep?.Explanation : ActiveTreeStep?.Explanation;
     private string? ActiveOperationCode => _category == StructureCategory.Graph ? ActiveGraphStep?.OperationCode : ActiveTreeStep?.OperationCode;
@@ -800,63 +798,220 @@
         ? (_graphTimeline?.OperationLog ?? Array.Empty<string>())
         : (_treeTimeline?.OperationLog ?? Array.Empty<string>());
 
+    private readonly List<StructureUndoSnapshot> _undoHistory = new();
+    private readonly List<(string Op, string Parent, string Label)> _btOpHistory = new();
+    private string _btBasePresetKey = string.Empty;
+    private string _treeEffectiveScript = string.Empty;
+    private bool _suppressUndoPush;
+    private bool _disposed;
+
+    private sealed record StructureUndoSnapshot(
+        StructureCategory Category,
+        string SelectedPresetKey,
+        TreeRuleset TreeRuleset,
+        GraphRuleset GraphRuleset,
+        RedBlackCompareView RbCompareView,
+        string BatchScript,
+        string TreeEffectiveScript,
+        string BtBasePresetKey,
+        List<(string Op, string Parent, string Label)> BtOps,
+        string GraphEdgeText,
+        bool GraphDirected,
+        bool GraphWeighted,
+        string GraphStartVertex,
+        string GraphAlgorithm,
+        TreeTraversalMode? ActiveTraversalMode);
+
+    private void PushUndoSnapshot()
+    {
+        if (_suppressUndoPush) return;
+        _undoHistory.Add(new StructureUndoSnapshot(
+            _category,
+            _selectedPresetKey,
+            _treeRuleset,
+            _graphRuleset,
+            _rbCompareView,
+            _batchScript,
+            _treeEffectiveScript,
+            _btBasePresetKey,
+            new List<(string Op, string Parent, string Label)>(_btOpHistory),
+            _graphEdgeText,
+            _graphDirected,
+            _graphWeighted,
+            _graphStartVertex,
+            _graphAlgorithm,
+            _activeTraversalMode));
+        if (_undoHistory.Count > 40)
+        {
+            _undoHistory.RemoveAt(0);
+        }
+    }
+
+    private void HandleUndoRequested()
+    {
+        if (_disposed || _undoHistory.Count == 0) return;
+        var snap = _undoHistory[^1];
+        _undoHistory.RemoveAt(_undoHistory.Count - 1);
+
+        _ = InvokeAsync(() =>
+        {
+            if (_disposed) return;
+            _suppressUndoPush = true;
+            try
+            {
+                ClearSelectionState();
+                _category = snap.Category;
+                _selectedPresetKey = snap.SelectedPresetKey;
+                _treeRuleset = snap.TreeRuleset;
+                _graphRuleset = snap.GraphRuleset;
+                _rbCompareView = snap.RbCompareView;
+                _batchScript = snap.BatchScript;
+                _treeEffectiveScript = snap.TreeEffectiveScript;
+                _btBasePresetKey = snap.BtBasePresetKey;
+                _btOpHistory.Clear();
+                _btOpHistory.AddRange(snap.BtOps);
+                _graphEdgeText = snap.GraphEdgeText;
+                _graphDirected = snap.GraphDirected;
+                _graphWeighted = snap.GraphWeighted;
+                _graphStartVertex = snap.GraphStartVertex;
+                _graphAlgorithm = snap.GraphAlgorithm;
+                _activeTraversalMode = snap.ActiveTraversalMode;
+                _traverseMenuOpen = false;
+
+                if (_category == StructureCategory.Graph)
+                {
+                    _graph = GraphModel.ParseEdgeList(_graphEdgeText, _graphDirected, _graphWeighted);
+                    RunGraphAlgorithm();
+                }
+                else if (_category == StructureCategory.BinaryTree)
+                {
+                    var preset = !string.IsNullOrEmpty(_btBasePresetKey) ? StructurePresets.GetByKey(_btBasePresetKey) : null;
+                    _binaryTree = preset is not null
+                        ? StructurePresets.BuildBinaryTreeFromPreset(preset, _treeRuleset)
+                        : new BinaryTreeTracer(_treeRuleset);
+                    TraceTimeline<TreeStepState>? tl = null;
+                    foreach (var op in _btOpHistory)
+                    {
+                        tl = op.Op switch
+                        {
+                            "root" => _binaryTree.AddRoot(op.Label),
+                            "left" => _binaryTree.AddLeft(op.Parent, op.Label),
+                            "right" => _binaryTree.AddRight(op.Parent, op.Label),
+                            "remove" => _binaryTree.Remove(op.Label),
+                            _ => tl
+                        };
+                    }
+                    _treeTimeline = tl ?? (_activeTraversalMode is { } mode
+                        ? _binaryTree.TraceWalk(mode)
+                        : new TraceTimeline<TreeStepState>([new TraceStep<TreeStepState>(0, "Restored", "Tree restored.", null, _binaryTree.BuildSnapshot("Restored"), Array.Empty<string>(), Array.Empty<string>())]));
+                    _stepIndex = System.Math.Max(0, TotalSteps - 1);
+                }
+                else
+                {
+                    if (string.IsNullOrWhiteSpace(_treeEffectiveScript))
+                    {
+                        ClearTree();
+                    }
+                    else
+                    {
+                        _treeTimeline = _category switch
+                        {
+                            StructureCategory.Bst => (_bst = new BstTracer(_treeRuleset)).RunScript(_treeEffectiveScript),
+                            StructureCategory.Avl => (_avl = new AvlTracer(_treeRuleset)).RunScript(_treeEffectiveScript),
+                            StructureCategory.Splay => (_splay = new SplayTracer(_treeRuleset)).RunScript(_treeEffectiveScript),
+                            StructureCategory.TwoFour => (_twoFour = new TwoFourTreeTracer(_treeRuleset)).RunScript(_treeEffectiveScript),
+                            StructureCategory.RedBlack => (_rb = new RedBlackTreeTracer(_treeRuleset)).RunScript(_treeEffectiveScript),
+                            _ => _treeTimeline
+                        };
+                        _stepIndex = System.Math.Max(0, TotalSteps - 1);
+                    }
+                }
+            }
+            finally
+            {
+                _suppressUndoPush = false;
+            }
+            StateHasChanged();
+        });
+    }
+
     protected override void OnInitialized()
     {
+        AppState.OnUndoRequested += HandleUndoRequested;
         var key = !string.IsNullOrEmpty(AppState.PendingPresetKey) && StructurePresets.GetByKey(AppState.PendingPresetKey) is not null
             ? AppState.PendingPresetKey!
             : "splay-delete";
         AppState.PendingPresetKey = null;
+        _suppressUndoPush = true;
         LoadPreset(key);
+        _suppressUndoPush = false;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        AppState.OnUndoRequested -= HandleUndoRequested;
     }
 
     private void LoadPreset(string key)
     {
         var preset = StructurePresets.GetByKey(key);
         if (preset is null) return;
-
-        _selectedPresetKey = preset.Key;
-        _category = preset.Category;
-        _inspectorTab = "trace";
-        ClearSelectionState();
-
-        if (preset.RecommendedTreeRuleset is not null)
-            _treeRuleset = preset.RecommendedTreeRuleset;
-        if (preset.RecommendedGraphRuleset is not null)
-            _graphRuleset = preset.RecommendedGraphRuleset;
-
-        if (preset.Category == StructureCategory.RedBlack)
+        PushUndoSnapshot();
+        var prevSuppress = _suppressUndoPush;
+        _suppressUndoPush = true;
+        try
         {
-            _rbCompareView = _treeRuleset.ShowTwoFourIsomorphism
-                ? RedBlackCompareView.TwoFourIsomorphism
-                : RedBlackCompareView.None;
+            _selectedPresetKey = preset.Key;
+            _category = preset.Category;
+            _inspectorTab = "trace";
+            ClearSelectionState();
+
+            if (preset.RecommendedTreeRuleset is not null)
+                _treeRuleset = preset.RecommendedTreeRuleset;
+            if (preset.RecommendedGraphRuleset is not null)
+                _graphRuleset = preset.RecommendedGraphRuleset;
+
+            if (preset.Category == StructureCategory.RedBlack)
+            {
+                _rbCompareView = _treeRuleset.ShowTwoFourIsomorphism
+                    ? RedBlackCompareView.TwoFourIsomorphism
+                    : RedBlackCompareView.None;
+            }
+
+            if (preset.Category == StructureCategory.BinaryTree)
+            {
+                _btBasePresetKey = preset.Key;
+                _btOpHistory.Clear();
+                _binaryTree = StructurePresets.BuildBinaryTreeFromPreset(preset, _treeRuleset);
+                _activeTraversalMode = TreeTraversalMode.InOrder;
+                _traverseMenuOpen = false;
+                _treeTimeline = _binaryTree.TraceWalk(TreeTraversalMode.InOrder);
+                _stepIndex = 0;
+            }
+            else if (preset.Category == StructureCategory.Graph)
+            {
+                _activeTraversalMode = null;
+                _traverseMenuOpen = false;
+                _graphEdgeText = preset.GraphEdgeList ?? "";
+                _graphDirected = preset.GraphIsDirected;
+                _graphWeighted = preset.GraphIsWeighted;
+                _graphStartVertex = preset.DefaultStartVertex ?? "";
+                _graphAlgorithm = preset.DefaultGraphAlgorithm ?? "BFS";
+                _graph = StructurePresets.BuildGraphFromPreset(preset);
+                RunGraphAlgorithm();
+            }
+            else
+            {
+                _activeTraversalMode = null;
+                _traverseMenuOpen = false;
+                _batchScript = preset.TreeScript ?? "";
+                RunTreeBatchScript();
+            }
         }
-
-        if (preset.Category == StructureCategory.BinaryTree)
+        finally
         {
-            _binaryTree = StructurePresets.BuildBinaryTreeFromPreset(preset, _treeRuleset);
-            _activeTraversalMode = TreeTraversalMode.InOrder;
-            _traverseMenuOpen = false;
-            _treeTimeline = _binaryTree.TraceWalk(TreeTraversalMode.InOrder);
-            _stepIndex = 0;
-        }
-        else if (preset.Category == StructureCategory.Graph)
-        {
-            _activeTraversalMode = null;
-            _traverseMenuOpen = false;
-            _graphEdgeText = preset.GraphEdgeList ?? "";
-            _graphDirected = preset.GraphIsDirected;
-            _graphWeighted = preset.GraphIsWeighted;
-            _graphStartVertex = preset.DefaultStartVertex ?? "";
-            _graphAlgorithm = preset.DefaultGraphAlgorithm ?? "BFS";
-            _graph = StructurePresets.BuildGraphFromPreset(preset);
-            RunGraphAlgorithm();
-        }
-        else
-        {
-            _activeTraversalMode = null;
-            _traverseMenuOpen = false;
-            _batchScript = preset.TreeScript ?? "";
-            RunTreeBatchScript();
+            _suppressUndoPush = prevSuppress;
         }
 
         AppState.RecordRecent(new WorkspaceDocument(
@@ -933,9 +1088,11 @@
 
     private void RunTreeBatchScript()
     {
+        PushUndoSnapshot();
         _activeTraversalMode = null;
         _traverseMenuOpen = false;
         ClearSelectionState();
+        _treeEffectiveScript = _batchScript;
         _treeTimeline = _category switch
         {
             StructureCategory.Bst => (_bst = new BstTracer(_treeRuleset)).RunScript(_batchScript),
@@ -950,8 +1107,10 @@
 
     private void RunSingleInsert()
     {
+        PushUndoSnapshot();
         _activeTraversalMode = null;
         _traverseMenuOpen = false;
+        _treeEffectiveScript = string.IsNullOrWhiteSpace(_treeEffectiveScript) ? $"insert {_singleKey}" : $"{_treeEffectiveScript}; insert {_singleKey}";
         _treeTimeline = _category switch
         {
             StructureCategory.Bst => _bst.Insert(_singleKey),
@@ -966,9 +1125,11 @@
 
     private void RunSingleDelete()
     {
+        PushUndoSnapshot();
         _activeTraversalMode = null;
         _traverseMenuOpen = false;
         ClearSelectionState();
+        _treeEffectiveScript = string.IsNullOrWhiteSpace(_treeEffectiveScript) ? $"delete {_singleKey}" : $"{_treeEffectiveScript}; delete {_singleKey}";
         _treeTimeline = _category switch
         {
             StructureCategory.Bst => _bst.Delete(_singleKey),
@@ -999,11 +1160,15 @@
 
     private void ClearTree()
     {
+        PushUndoSnapshot();
         _activeTraversalMode = null;
         _traverseMenuOpen = false;
         ClearSelectionState();
         _bst.Clear(); _avl.Clear(); _splay.Clear(); _twoFour.Clear(); _rb.Clear(); _binaryTree.Clear();
         _batchScript = string.Empty;
+        _treeEffectiveScript = string.Empty;
+        _btBasePresetKey = string.Empty;
+        _btOpHistory.Clear();
         var emptySnapshot = _category == StructureCategory.RedBlack
             ? _rb.BuildSnapshot("Empty")
             : _bst.BuildSnapshot("Empty");
@@ -1012,10 +1177,10 @@
         _stepIndex = 0;
     }
 
-    private void BtAddRoot() { _activeTraversalMode = null; _traverseMenuOpen = false; _treeTimeline = _binaryTree.AddRoot(_btLabel); _stepIndex = System.Math.Max(0, TotalSteps - 1); }
-    private void BtAddLeft() { _activeTraversalMode = null; _traverseMenuOpen = false; _treeTimeline = _binaryTree.AddLeft(_btParent, _btLabel); _stepIndex = System.Math.Max(0, TotalSteps - 1); }
-    private void BtAddRight() { _activeTraversalMode = null; _traverseMenuOpen = false; _treeTimeline = _binaryTree.AddRight(_btParent, _btLabel); _stepIndex = System.Math.Max(0, TotalSteps - 1); }
-    private void BtRemove() { _activeTraversalMode = null; _traverseMenuOpen = false; ClearSelectionState(); _treeTimeline = _binaryTree.Remove(_btLabel); _stepIndex = System.Math.Max(0, TotalSteps - 1); }
+    private void BtAddRoot() { PushUndoSnapshot(); _btOpHistory.Add(("root", "", _btLabel)); _activeTraversalMode = null; _traverseMenuOpen = false; _treeTimeline = _binaryTree.AddRoot(_btLabel); _stepIndex = System.Math.Max(0, TotalSteps - 1); }
+    private void BtAddLeft() { PushUndoSnapshot(); _btOpHistory.Add(("left", _btParent, _btLabel)); _activeTraversalMode = null; _traverseMenuOpen = false; _treeTimeline = _binaryTree.AddLeft(_btParent, _btLabel); _stepIndex = System.Math.Max(0, TotalSteps - 1); }
+    private void BtAddRight() { PushUndoSnapshot(); _btOpHistory.Add(("right", _btParent, _btLabel)); _activeTraversalMode = null; _traverseMenuOpen = false; _treeTimeline = _binaryTree.AddRight(_btParent, _btLabel); _stepIndex = System.Math.Max(0, TotalSteps - 1); }
+    private void BtRemove() { PushUndoSnapshot(); _btOpHistory.Add(("remove", "", _btLabel)); _activeTraversalMode = null; _traverseMenuOpen = false; ClearSelectionState(); _treeTimeline = _binaryTree.Remove(_btLabel); _stepIndex = System.Math.Max(0, TotalSteps - 1); }
 
     private bool _traverseMenuOpen;
     private TreeTraversalMode? _activeTraversalMode;
@@ -1056,13 +1221,27 @@
 
     private void ApplyGraphEdgesAndRun()
     {
+        PushUndoSnapshot();
         ClearSelectionState();
         RebuildGraphFromEditor();
         RunGraphAlgorithm();
     }
 
+    private void ClearCurrentStructure()
+    {
+        if (_category == StructureCategory.Graph)
+        {
+            ClearGraph();
+        }
+        else
+        {
+            ClearTree();
+        }
+    }
+
     private void ClearGraph()
     {
+        PushUndoSnapshot();
         ClearSelectionState();
         _graph = new GraphModel(_graphDirected, _graphWeighted);
         _graphEdgeText = string.Empty;
@@ -1123,6 +1302,7 @@
         if (_category != StructureCategory.Graph) return;
         if (!_graph.ContainsVertex(conn.FromNodeId) || !_graph.ContainsVertex(conn.ToNodeId)) return;
 
+        PushUndoSnapshot();
         _graph.AddEdge(conn.FromNodeId, conn.ToNodeId, _graphWeighted ? _graphNewEdgeWeight : 1.0);
         SyncEdgeTextFromGraph();
         RunGraphAlgorithm();
@@ -1131,6 +1311,7 @@
     private async Task HandleGraphCanvasDoubleClick((double X, double Y) coords)
     {
         if (_category != StructureCategory.Graph) return;
+        PushUndoSnapshot();
         var nextLabel = GenerateNextVertexId();
         _graph.AddVertex(nextLabel);
         if (string.IsNullOrWhiteSpace(_graphStartVertex))
@@ -1155,6 +1336,7 @@
         {
             if (target.Kind == "node")
             {
+                if (_graph.ContainsVertex(target.Id)) PushUndoSnapshot();
                 if (_graph.RemoveVertex(target.Id))
                 {
                     if (string.Equals(_graphStartVertex.Trim(), target.Id, StringComparison.Ordinal))
@@ -1168,6 +1350,7 @@
             }
             else if (target.Kind == "edge")
             {
+                PushUndoSnapshot();
                 if (_graph.RemoveEdgeById(target.Id))
                 {
                     ClearSelectionState();
@@ -1182,12 +1365,14 @@
         var selectedNode = ActiveScene?.Nodes.FirstOrDefault(n => n.Id == target.Id);
         if (selectedNode is null || selectedNode.Shape == NodeShapes.Sentinel) return;
 
+        PushUndoSnapshot();
         _activeTraversalMode = null;
         _traverseMenuOpen = false;
         ClearSelectionState();
 
         if (_category == StructureCategory.BinaryTree)
         {
+            _btOpHistory.Add(("remove", "", selectedNode.Id));
             _treeTimeline = _binaryTree.Remove(selectedNode.Id);
             _stepIndex = System.Math.Max(0, TotalSteps - 1);
             return;
@@ -1198,6 +1383,7 @@
             : selectedNode.Label;
         if (!int.TryParse(rawKeyText, out var parsedKey)) return;
 
+        _treeEffectiveScript = string.IsNullOrWhiteSpace(_treeEffectiveScript) ? $"delete {parsedKey}" : $"{_treeEffectiveScript}; delete {parsedKey}";
         _treeTimeline = _category switch
         {
             StructureCategory.Bst => _bst.Delete(parsedKey),

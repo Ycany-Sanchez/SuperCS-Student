@@ -1319,8 +1319,115 @@ public static class LanguageSpecCompiler
     private enum ConstraintTokenKind { Atom, And, Or, Not, PrefixStar, Star, Plus, LParen, RParen }
     private sealed record ConstraintToken(ConstraintTokenKind Kind, string Text);
 
+    private static readonly HashSet<string> ConstraintClauseKeywords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "start", "starts", "begin", "begins", "end", "ends", "contain", "contains",
+        "has", "equal", "equals", "exact", "does", "doesn't", "not", "no", "every",
+        "even", "odd", "length", "at", "more", "fewer", "less", "exactly",
+        "consecutive", "adjacent", "count", "and", "or", "star", "kleene"
+    };
+
+    private static bool IsClauseKeywordToken(string token)
+    {
+        var t = token.Trim().Trim('"', '\'');
+        if (ConstraintClauseKeywords.Contains(t)) return true;
+        return Regex.IsMatch(t, @"^\d+(?:st|nd|rd|th)$", RegexOptions.IgnoreCase);
+    }
+
+    private static string NormalizeConstraintExpression(string raw)
+    {
+        var s = Regex.Replace(raw.Trim(), @"\s+", " ");
+        if (s.Length == 0) return s;
+
+        // Natural-language phrasing: "has contains ...", "has X or Y as substring", "... as a substring"
+        s = Regex.Replace(s, @"\bhas\s+contains?\b", "contains", RegexOptions.IgnoreCase);
+        s = Regex.Replace(
+            s,
+            @"\bhas\s+((?:""[^""]+""|'[^']+'|[^\s()]+)(?:\s+or\s+(?:""[^""]+""|'[^']+'|[^\s()]+))*)\s+as\s+(?:a\s+)?substring\b",
+            "contains $1",
+            RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"\s+as\s+(?:a\s+)?(?:substring|prefix|suffix)\b", string.Empty, RegexOptions.IgnoreCase);
+
+        // Comma between clauses -> AND
+        s = Regex.Replace(
+            s,
+            @",\s*(?=(?:starts?\s+with|begins?\s+with|ends?\s+with|contains?\b|has\s+substring|equals?\b|exact\b|does\s+not|doesn't|not\b|no\b|every\b|even\b|odd\b|length\b|at\s+(?:least|most)|exactly\b|more\s+than|fewer\s+than|less\s+than|consecutive\b|adjacent\b|\d+(?:st|nd|rd|th)?\b|\())",
+            " AND ",
+            RegexOptions.IgnoreCase);
+
+        // Implicit AND between adjacent clauses (e.g., "starts with aaa ends with bbb")
+        s = Regex.Replace(
+            s,
+            @"(?<!^)(?<!\()(?<!\b(?:and|or|not|does|doesn't|has))(?<=\S)\s+(?=(?:starts?\s+with|begins?\s+with|ends?\s+with|contains?\s+|has\s+substring|does\s+not|doesn't|equals?\s+))",
+            " AND ",
+            RegexOptions.IgnoreCase);
+
+        // Expand negated shared verb over bare OR word lists:
+        // "does not start/starts with aba or bab" -> "NOT (starts with aba OR starts with bab)"
+        s = Regex.Replace(
+            s,
+            @"\b(?:does\s+not|doesn't|do\s+not|don't)\s+(starts?\s+with|begins?\s+with|ends?\s+with|contains?|equals?)\s+((?:""[^""]+""|'[^']+'|[^\s()]+)(?:\s+or\s+(?:""[^""]+""|'[^']+'|[^\s()]+))+)",
+            m =>
+            {
+                var rawVerb = m.Groups[1].Value.ToLowerInvariant();
+                var verb = rawVerb switch
+                {
+                    "start with" or "starts with" => "starts with",
+                    "begin with" or "begins with" => "begins with",
+                    "end with" or "ends with" => "ends with",
+                    "contain" or "contains" => "contains",
+                    _ => "equals"
+                };
+                var parts = Regex.Split(m.Groups[2].Value, @"\s+or\s+", RegexOptions.IgnoreCase);
+                var literals = new List<string>();
+                var splitIdx = 0;
+                for (; splitIdx < parts.Length; splitIdx++)
+                {
+                    if (IsClauseKeywordToken(parts[splitIdx])) break;
+                    literals.Add(parts[splitIdx]);
+                }
+                if (literals.Count < 2) return m.Value;
+                var expanded = "NOT (" + string.Join(" OR ", literals.Select(w => $"{verb} {w}")) + ")";
+                if (splitIdx < parts.Length)
+                {
+                    expanded += " OR " + string.Join(" OR ", parts[splitIdx..]);
+                }
+                return expanded;
+            },
+            RegexOptions.IgnoreCase);
+
+        // Expand positive shared verb over bare OR word lists:
+        // "starts with aba or bab" -> "(starts with aba OR starts with bab)"
+        s = Regex.Replace(
+            s,
+            @"\b(starts?\s+with|begins?\s+with|ends?\s+with|contains?|has\s+substring|equals?|exact)\s+((?:""[^""]+""|'[^']+'|[^\s()]+)(?:\s+or\s+(?:""[^""]+""|'[^']+'|[^\s()]+))+)",
+            m =>
+            {
+                var verb = m.Groups[1].Value;
+                var parts = Regex.Split(m.Groups[2].Value, @"\s+or\s+", RegexOptions.IgnoreCase);
+                var literals = new List<string>();
+                var splitIdx = 0;
+                for (; splitIdx < parts.Length; splitIdx++)
+                {
+                    if (IsClauseKeywordToken(parts[splitIdx])) break;
+                    literals.Add(parts[splitIdx]);
+                }
+                if (literals.Count < 2) return m.Value;
+                var expanded = "(" + string.Join(" OR ", literals.Select(w => $"{verb} {w}")) + ")";
+                if (splitIdx < parts.Length)
+                {
+                    expanded += " OR " + string.Join(" OR ", parts[splitIdx..]);
+                }
+                return expanded;
+            },
+            RegexOptions.IgnoreCase);
+
+        return s;
+    }
+
     private static List<ConstraintToken> TokenizeConstraint(string input)
     {
+        input = NormalizeConstraintExpression(input);
         var tokens = new List<ConstraintToken>();
         var i = 0;
         var atomChars = new List<char>();
@@ -1569,42 +1676,42 @@ public static class LanguageSpecCompiler
 
     private static bool TryStripDoesNotPrefix(string atom, out string innerPositive)
     {
-        // "does not start/begin/end with X", "does not contain X", "does not equal X"
-        var m = Regex.Match(atom, @"^(?:does not|doesn't)\s+(start|begin|end)\s+with\s+(.+)$", RegexOptions.IgnoreCase);
+        // "does not start(s)/begin(s)/end(s) with X", "does not contain(s) X", "does not equal(s) X"
+        var m = Regex.Match(atom, @"^(?:does not|doesn't|do not|don't)\s+(starts?|begins?|ends?)\s+with\s+(.+)$", RegexOptions.IgnoreCase);
         if (m.Success)
         {
             var verb = m.Groups[1].Value.ToLowerInvariant() switch
             {
-                "begin" => "begins with",
-                "end" => "ends with",
+                "begin" or "begins" => "begins with",
+                "end" or "ends" => "ends with",
                 _ => "starts with"
             };
             innerPositive = $"{verb} {m.Groups[2].Value.Trim()}";
             return true;
         }
 
-        m = Regex.Match(atom, @"^(?:does not|doesn't)\s+contain\s+(.+)$", RegexOptions.IgnoreCase);
+        m = Regex.Match(atom, @"^(?:does not|doesn't|do not|don't)\s+contains?\s+(.+)$", RegexOptions.IgnoreCase);
         if (m.Success)
         {
             innerPositive = $"contains {m.Groups[1].Value.Trim()}";
             return true;
         }
 
-        m = Regex.Match(atom, @"^(?:does not|doesn't)\s+equal\s+(.+)$", RegexOptions.IgnoreCase);
+        m = Regex.Match(atom, @"^(?:does not|doesn't|do not|don't)\s+equals?\s+(.+)$", RegexOptions.IgnoreCase);
         if (m.Success)
         {
             innerPositive = $"equals {m.Groups[1].Value.Trim()}";
             return true;
         }
 
-        m = Regex.Match(atom, @"^(?:does not|doesn't)\s+start\s+and\s+end\s+with\s+(?:the\s+)?(same|different)\s+symbols?$", RegexOptions.IgnoreCase);
+        m = Regex.Match(atom, @"^(?:does not|doesn't|do not|don't)\s+starts?\s+and\s+ends?\s+with\s+(?:the\s+)?(same|different)\s+symbols?$", RegexOptions.IgnoreCase);
         if (m.Success)
         {
             innerPositive = $"starts and ends with {m.Groups[1].Value.ToLowerInvariant()} symbol";
             return true;
         }
 
-        m = Regex.Match(atom, @"^(?:does not|doesn't)\s+have\s+(.+)$", RegexOptions.IgnoreCase);
+        m = Regex.Match(atom, @"^(?:does not|doesn't|do not|don't)\s+(?:have|has)\s+(.+)$", RegexOptions.IgnoreCase);
         if (m.Success)
         {
             innerPositive = m.Groups[1].Value.Trim();
@@ -2492,15 +2599,169 @@ public static class LanguageSpecCompiler
 
     private static Nfa IntersectNfa(Nfa first, Nfa second, SortedSet<char> alpha, bool pruneDeadStates)
     {
-        var d1 = first.ToDfa().Complete();
-        var d2 = second.ToDfa().Complete();
-        var prod = FaOperations.Intersection(d1, d2).Minimize();
-        return pruneDeadStates ? PruneDeadStatesAsNfa(prod) : prod.ToNfa();
+        if (!pruneDeadStates)
+        {
+            var d1 = first.ToDfa().Complete();
+            var d2 = second.ToDfa().Complete();
+            return FaOperations.Intersection(d1, d2).Minimize().ToNfa();
+        }
+        return DirectProductNfa(first, second, alpha);
+    }
+
+    private static Nfa DirectProductNfa(Nfa first, Nfa second, SortedSet<char> alpha)
+    {
+        var n1 = first.HasStringTransitions ? first.ExpandStringTransitions() : first;
+        var n2 = second.HasStringTransitions ? second.ExpandStringTransitions() : second;
+
+        var eps1 = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var mov1 = new Dictionary<(string State, char Sym), List<string>>();
+        foreach (var t in n1.Transitions)
+        {
+            if (t.IsEpsilon)
+            {
+                if (!eps1.TryGetValue(t.FromState, out var list)) eps1[t.FromState] = list = new();
+                list.Add(t.ToState);
+            }
+            else if (t.Symbol.Length == 1)
+            {
+                var key = (t.FromState, t.Symbol[0]);
+                if (!mov1.TryGetValue(key, out var list)) mov1[key] = list = new();
+                list.Add(t.ToState);
+            }
+        }
+
+        var eps2 = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var mov2 = new Dictionary<(string State, char Sym), List<string>>();
+        foreach (var t in n2.Transitions)
+        {
+            if (t.IsEpsilon)
+            {
+                if (!eps2.TryGetValue(t.FromState, out var list)) eps2[t.FromState] = list = new();
+                list.Add(t.ToState);
+            }
+            else if (t.Symbol.Length == 1)
+            {
+                var key = (t.FromState, t.Symbol[0]);
+                if (!mov2.TryGetValue(key, out var list)) mov2[key] = list = new();
+                list.Add(t.ToState);
+            }
+        }
+
+        var startPair = (n1.StartState, n2.StartState);
+        var visited = new HashSet<(string, string)> { startPair };
+        var queue = new Queue<(string, string)>();
+        queue.Enqueue(startPair);
+
+        var rawEdges = new List<((string, string) From, string Sym, (string, string) To)>();
+        var acceptPairs = new HashSet<(string, string)>();
+
+        while (queue.Count > 0)
+        {
+            var cur = queue.Dequeue();
+            var (p, q) = cur;
+            if (n1.AcceptStates.Contains(p) && n2.AcceptStates.Contains(q))
+            {
+                acceptPairs.Add(cur);
+            }
+
+            if (eps1.TryGetValue(p, out var e1))
+            {
+                foreach (var p2 in e1)
+                {
+                    var next = (p2, q);
+                    rawEdges.Add((cur, AutomataSymbols.Empty, next));
+                    if (visited.Add(next)) queue.Enqueue(next);
+                }
+            }
+
+            if (eps2.TryGetValue(q, out var e2))
+            {
+                foreach (var q2 in e2)
+                {
+                    var next = (p, q2);
+                    rawEdges.Add((cur, AutomataSymbols.Empty, next));
+                    if (visited.Add(next)) queue.Enqueue(next);
+                }
+            }
+
+            foreach (var c in alpha)
+            {
+                if (mov1.TryGetValue((p, c), out var m1) && mov2.TryGetValue((q, c), out var m2))
+                {
+                    var symStr = c.ToString();
+                    foreach (var p2 in m1)
+                    {
+                        foreach (var q2 in m2)
+                        {
+                            var next = (p2, q2);
+                            rawEdges.Add((cur, symStr, next));
+                            if (visited.Add(next)) queue.Enqueue(next);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Reverse BFS from accept states to prune dead (non-co-accessible) states
+        var revAdj = new Dictionary<(string, string), List<(string, string)>>();
+        foreach (var st in visited) revAdj[st] = new();
+        foreach (var (from, _, to) in rawEdges) revAdj[to].Add(from);
+
+        var live = new HashSet<(string, string)>(acceptPairs);
+        var revQueue = new Queue<(string, string)>(acceptPairs);
+        while (revQueue.Count > 0)
+        {
+            var cur = revQueue.Dequeue();
+            foreach (var prev in revAdj[cur])
+            {
+                if (live.Add(prev)) revQueue.Enqueue(prev);
+            }
+        }
+        live.Add(startPair);
+
+        // Assign clean sequential names starting from q0 = startPair
+        var nameMap = new Dictionary<(string, string), string> { [startPair] = "q0" };
+        var orderQueue = new Queue<(string, string)>();
+        orderQueue.Enqueue(startPair);
+        var fwdLive = new Dictionary<(string, string), List<(string Sym, (string, string) To)>>();
+        foreach (var (from, sym, to) in rawEdges)
+        {
+            if (!live.Contains(from) || !live.Contains(to)) continue;
+            if (!fwdLive.TryGetValue(from, out var list)) fwdLive[from] = list = new();
+            list.Add((sym, to));
+        }
+        while (orderQueue.Count > 0)
+        {
+            var cur = orderQueue.Dequeue();
+            if (!fwdLive.TryGetValue(cur, out var outs)) continue;
+            foreach (var (_, to) in outs)
+            {
+                if (!nameMap.ContainsKey(to))
+                {
+                    nameMap[to] = $"q{nameMap.Count}";
+                    orderQueue.Enqueue(to);
+                }
+            }
+        }
+
+        var transitions = new List<NfaTransition>();
+        var seenEdges = new HashSet<(string, string, string)>();
+        foreach (var (from, sym, to) in rawEdges)
+        {
+            if (!nameMap.TryGetValue(from, out var fn) || !nameMap.TryGetValue(to, out var tn)) continue;
+            if (seenEdges.Add((fn, sym, tn)))
+            {
+                transitions.Add(new NfaTransition(fn, sym, tn));
+            }
+        }
+
+        var acceptNames = acceptPairs.Where(nameMap.ContainsKey).Select(p => nameMap[p]).ToHashSet(StringComparer.Ordinal);
+        var product = new Nfa(nameMap.Values, alpha, transitions, "q0", acceptNames);
+        return product.CompactLiteralChains();
     }
 
     private static Nfa PruneDeadStatesAsNfa(Dfa dfa)
     {
-        // Reverse BFS from accept states to find co-accessible (live) states
         var revAdj = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var q in dfa.States) revAdj[q] = new List<string>();
         foreach (var ((from, _), to) in dfa.Transitions)

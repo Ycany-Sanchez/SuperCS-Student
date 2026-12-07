@@ -1,5 +1,6 @@
 using SuperCsStudent.Core.Diagram;
 using SuperCsStudent.Core.Layout;
+using SuperCsStudent.Core.Tracing;
 using SuperCsStudent.Structures.Config;
 
 namespace SuperCsStudent.Structures.Trees;
@@ -164,4 +165,62 @@ internal static class TreeLayoutHelpers
         convention == HeightConvention.LeafIsOne ? 1 : 0;
 
     public static string FormatSigned(int value) => value > 0 ? $"+{value}" : value.ToString();
+
+    public static TraceStep<TreeStepState> CreateStep(
+        int stepIndex,
+        string title,
+        string explanation,
+        int? activeLine,
+        TreeStepState state,
+        IReadOnlyList<string> highlightedNodes,
+        IReadOnlyList<string>? highlightedEdges = null,
+        string? opCode = null,
+        string? badge = null) =>
+        new(
+            stepIndex,
+            title,
+            explanation,
+            activeLine,
+            state,
+            highlightedNodes,
+            highlightedEdges ?? Array.Empty<string>(),
+            opCode,
+            badge);
+
+    public static int CountBinaryNodes<TNode>(TNode? node, Func<TNode, TNode?> left, Func<TNode, TNode?> right)
+        where TNode : class =>
+        node is null ? 0 : 1 + CountBinaryNodes(left(node), left, right) + CountBinaryNodes(right(node), left, right);
+
+    public static bool VerifyBinaryParents<TNode>(
+        TNode node,
+        Func<TNode, TNode?> left,
+        Func<TNode, TNode?> right,
+        Func<TNode, TNode?> parent)
+        where TNode : class
+    {
+        var l = left(node);
+        if (l is not null && (!ReferenceEquals(parent(l), node) || !VerifyBinaryParents(l, left, right, parent)))
+            return false;
+        var r = right(node);
+        if (r is not null && (!ReferenceEquals(parent(r), node) || !VerifyBinaryParents(r, left, right, parent)))
+            return false;
+        return true;
+    }
+
+    public static bool VerifyBstRange<TNode>(
+        TNode? node,
+        int? min,
+        int? max,
+        Func<TNode, int> key,
+        Func<TNode, TNode?> left,
+        Func<TNode, TNode?> right)
+        where TNode : class
+    {
+        if (node is null) return true;
+        var k = key(node);
+        if (min.HasValue && k <= min.Value) return false;
+        if (max.HasValue && k >= max.Value) return false;
+        return VerifyBstRange(left(node), min, k, key, left, right)
+            && VerifyBstRange(right(node), k, max, key, left, right);
+    }
 }

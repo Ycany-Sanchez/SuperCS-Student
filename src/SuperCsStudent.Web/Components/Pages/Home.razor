@@ -1,313 +1,417 @@
 ﻿@page "/"
-@implements IDisposable
-@inject AppStateService AppState
+@implements IAsyncDisposable
 @inject NavigationManager Nav
+@inject AppStateService AppState
+@inject IJSRuntime JS
 
-@using System.Text.Json
+<PageTitle>Studio Hub — Super CS Student</PageTitle>
 
-<div class="flex-1 overflow-y-auto px-6 py-7">
-    <div class="max-w-6xl mx-auto space-y-7">
-        @* Command-First Studio Launcher Hero *@
-        <header class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-            <div class="space-y-1.5 max-w-2xl">
-                <h1 class="text-[26px] font-bold tracking-[-0.025em] leading-tight" style="color: var(--text);">
-                    Super CS Student
-                </h1>
-                <p class="text-sm leading-relaxed" style="color: var(--muted);">
-                    An offline drafting studio for formal automata, exact symbolic runtime proofs, and step-by-step tree and graph traces.
-                </p>
+<div @ref="_homeRoot" class="flex-1 overflow-y-auto toy-canvas">
+    <div class="max-w-[1260px] mx-auto px-5 sm:px-8 py-7 sm:py-10 space-y-8 sm:space-y-10">
+
+        @* ================================================================
+           HERO BAND — Interlocking Clash Display + Live Modular CS Toybox
+           ================================================================ *@
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch" aria-label="Studio Hub overview">
+            @* Left: Sculptural Type Block *@
+            <div data-toy-hero class="lg:col-span-5 toy-block toy-block-surface p-6 sm:p-8 flex flex-col justify-between gap-6">
+                <div class="space-y-4">
+                    <h1 class="toy-hero-wordmark">
+                        Compute.<br />
+                        Trace.<br />
+                        Prove.
+                    </h1>
+                    <p class="text-[14.5px] leading-relaxed max-w-[38ch]" style="color: var(--muted);">
+                        An interactive theory and algorithms lab for finite automata, formal grammars, Turing machines, asymptotic bounds, and self-balancing trees.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 pt-2">
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold" style="background: var(--toy-cobalt-soft); color: var(--toy-cobalt-deep);">DFA · NFA · PDA · CFG · TM</span>
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold" style="background: var(--toy-lime-soft); color: var(--toy-lime-soft-ink);">Big-O · Master Theorem</span>
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold" style="background: var(--toy-pink-soft); color: var(--toy-pink-soft-ink);">AVL · RB · 2-4 · Graphs</span>
+                </div>
             </div>
 
-            <button type="button"
-                    class="w-full lg:w-[340px] h-10 px-3.5 rounded-xl flex items-center justify-between gap-3 text-left text-xs transition-colors cursor-pointer bp-card hover:bg-[var(--raised)] shrink-0"
-                    style="color: var(--muted);"
-                    @onclick="() => AppState.SetCommandPalette(true)">
-                <span class="flex items-center gap-2.5 truncate">
-                    <svg class="w-4 h-4 shrink-0" style="color: var(--accent);" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L13.5 13.5" stroke-linecap="round" /></svg>
-                    <span class="truncate">Jump to any preset or studio...</span>
-                </span>
-                <span class="bp-kbd">⌘K</span>
-            </button>
-        </header>
-
-        @* Asymmetric 12-Column Drafting Bento *@
-        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            @* Featured Wide Tile: Automata & Formal Languages (7 cols) *@
-            <article class="lg:col-span-7 bp-card p-5 flex flex-col justify-between gap-4">
-                <div class="space-y-3.5">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="space-y-1">
-                            <h2 class="text-base font-semibold tracking-tight">Automata &amp; Formal Languages</h2>
-                            <p class="text-xs leading-relaxed max-w-lg" style="color: var(--muted);">
-                                Inspect DFAs, compact NFAs, CFG derivations &amp; parse trees, pushdown stacks, and Turing machine schemas with live input checking and step traces.
-                            </p>
-                        </div>
-                        <a href="/automata" class="bp-btn-primary shrink-0">Open studio</a>
+            @* Right: Interactive 3-Tile Modular CS Toybox *@
+            <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                @* Piece 1: Cobalt State-Machine Pill (spans 2 cols on sm+) *@
+                <button type="button"
+                        data-toy-piece="fsm"
+                        class="sm:col-span-2 toy-piece toy-piece-pill toy-block-cobalt min-h-[168px]"
+                        @onclick="StepFsmToy"
+                        aria-label="Step interactive finite state machine toy">
+                    <div class="w-full flex items-center justify-between gap-3">
+                        <span class="font-display text-lg font-bold tracking-tight">State Machine</span>
+                        <span class="font-mono text-xs px-2.5 py-1 rounded-full" style="background: rgba(255,255,255,0.16); color: var(--toy-cobalt-ink);">
+                            @FsmStatusLabel
+                        </span>
                     </div>
 
-                    <div class="bp-well-grid p-4 h-40 flex items-center justify-center">
-                        <svg viewBox="0 0 420 112" class="w-full h-full" aria-hidden="true">
-                            <defs>
-                                <marker id="hub-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                                    <path d="M0 1.5L9 5L0 8.5z" fill="var(--accent)" />
-                                </marker>
-                                <marker id="hub-arr-pos" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                                    <path d="M0 1.5L9 5L0 8.5z" fill="var(--positive)" />
-                                </marker>
-                            </defs>
-                            <path d="M22 50 L32 56 L22 62" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-                            <rect x="38" y="34" width="76" height="44" rx="10" fill="none" stroke="var(--accent)" stroke-width="3" stroke-opacity="0.18" />
-                            <rect x="42" y="38" width="68" height="36" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8" />
-                            <text x="76" y="60" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="12" font-weight="600">L_# R</text>
+                    <div data-toy-visual class="w-full my-3 flex items-center justify-center">
+                        <svg class="w-full max-w-[420px] h-16" viewBox="0 0 360 64" fill="none" aria-hidden="true">
+                            <line x1="84" y1="32" x2="152" y2="32" stroke="rgba(255,255,255,0.45)" stroke-width="2.5" stroke-dasharray="4 4" />
+                            <line x1="208" y1="32" x2="276" y2="32" stroke="rgba(255,255,255,0.45)" stroke-width="2.5" stroke-dasharray="4 4" />
+                            <polygon points="152,32 143,27 143,37" fill="rgba(255,255,255,0.85)" />
+                            <polygon points="276,32 267,27 267,37" fill="rgba(255,255,255,0.85)" />
+                            <text x="118" y="21" text-anchor="middle" fill="rgba(255,255,255,0.88)" font-size="11" font-family="IBM Plex Mono, monospace">a</text>
+                            <text x="242" y="21" text-anchor="middle" fill="rgba(255,255,255,0.88)" font-size="11" font-family="IBM Plex Mono, monospace">b</text>
 
-                            <path d="M110 56 C 132 56, 138 56, 158 56" fill="none" stroke="var(--accent)" stroke-width="1.8" marker-end="url(#hub-arr)" />
-                            <rect x="122" y="32" width="22" height="17" rx="5" fill="var(--surface)" stroke="var(--border)" />
-                            <text x="133" y="44" text-anchor="middle" fill="var(--accent)" font-family="var(--font-mono)" font-size="10.5" font-weight="600">a</text>
+                            @* q0 *@
+                            <circle cx="56" cy="32" r="22"
+                                    fill="@(_fsmStep == 0 ? "#B7F34D" : "rgba(255,255,255,0.14)")"
+                                    stroke="@(_fsmStep == 0 ? "#112104" : "rgba(255,255,255,0.7)")"
+                                    stroke-width="2.2" />
+                            <text x="56" y="36" text-anchor="middle"
+                                  fill="@(_fsmStep == 0 ? "#112104" : "#FFFFFF")"
+                                  font-size="13" font-weight="700" font-family="IBM Plex Mono, monospace">q0</text>
 
-                            <rect x="162" y="38" width="94" height="36" rx="8" fill="var(--pill-warning-bg)" stroke="var(--warning)" stroke-width="1.8" />
-                            <text x="209" y="60" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="11.5" font-weight="600"># R_# S_L</text>
+                            @* q1 *@
+                            <circle cx="180" cy="32" r="22"
+                                    fill="@(_fsmStep == 1 ? "#B7F34D" : "rgba(255,255,255,0.14)")"
+                                    stroke="@(_fsmStep == 1 ? "#112104" : "rgba(255,255,255,0.7)")"
+                                    stroke-width="2.2" />
+                            <text x="180" y="36" text-anchor="middle"
+                                  fill="@(_fsmStep == 1 ? "#112104" : "#FFFFFF")"
+                                  font-size="13" font-weight="700" font-family="IBM Plex Mono, monospace">q1</text>
 
-                            <path d="M256 56 C 276 56, 286 56, 304 56" fill="none" stroke="var(--positive)" stroke-width="1.8" marker-end="url(#hub-arr-pos)" />
-                            <rect x="270" y="32" width="22" height="17" rx="5" fill="var(--surface)" stroke="var(--border)" />
-                            <text x="281" y="44" text-anchor="middle" fill="var(--positive)" font-family="var(--font-mono)" font-size="10.5" font-weight="600">#</text>
-
-                            <circle cx="336" cy="56" r="24" fill="none" stroke="var(--positive)" stroke-width="3" stroke-opacity="0.18" />
-                            <circle cx="336" cy="56" r="20" fill="var(--pill-positive-bg)" stroke="var(--positive)" stroke-width="1.8" />
-                            <circle cx="336" cy="56" r="15" fill="none" stroke="var(--positive)" stroke-width="1.3" />
-                            <text x="336" y="60" text-anchor="middle" fill="var(--pill-positive-ink)" font-family="var(--font-mono)" font-size="12.5" font-weight="600">Y</text>
-
-                            @* Mini tape preview *@
-                            <g transform="translate(106, 86)">
-                                <rect x="0" y="0" width="24" height="20" rx="4" fill="var(--raised)" stroke="var(--border)" />
-                                <text x="12" y="14" text-anchor="middle" fill="var(--faint)" font-family="var(--font-mono)" font-size="10.5">#</text>
-                                <rect x="28" y="0" width="24" height="20" rx="4" fill="var(--surface)" stroke="var(--control)" />
-                                <text x="40" y="14" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="10.5" font-weight="600">a</text>
-                                <rect x="56" y="0" width="24" height="20" rx="4" fill="var(--surface)" stroke="var(--control)" />
-                                <text x="68" y="14" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="10.5" font-weight="600">b</text>
-                                <rect x="84" y="0" width="24" height="20" rx="4" fill="var(--surface)" stroke="var(--control)" />
-                                <text x="96" y="14" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="10.5" font-weight="600">b</text>
-                                <rect x="112" y="0" width="24" height="20" rx="4" fill="var(--surface)" stroke="var(--control)" />
-                                <text x="124" y="14" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="10.5" font-weight="600">a</text>
-                                <rect x="140" y="0" width="24" height="20" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6" />
-                                <text x="152" y="14" text-anchor="middle" fill="var(--accent)" font-family="var(--font-mono)" font-size="10.5" font-weight="700">#</text>
-                            </g>
+                            @* q2 accept *@
+                            <circle cx="304" cy="32" r="24"
+                                    fill="@(_fsmStep == 2 ? "#B7F34D" : "rgba(255,255,255,0.14)")"
+                                    stroke="@(_fsmStep == 2 ? "#112104" : "rgba(255,255,255,0.85)")"
+                                    stroke-width="2.2" />
+                            <circle cx="304" cy="32" r="18.5"
+                                    fill="none"
+                                    stroke="@(_fsmStep == 2 ? "#112104" : "rgba(255,255,255,0.75)")"
+                                    stroke-width="1.6" />
+                            <text x="304" y="36" text-anchor="middle"
+                                  fill="@(_fsmStep == 2 ? "#112104" : "#FFFFFF")"
+                                  font-size="13" font-weight="700" font-family="IBM Plex Mono, monospace">q2</text>
                         </svg>
                     </div>
-                </div>
 
-                <div class="flex flex-wrap items-center gap-1.5 pt-1">
-                    <button type="button" class="bp-chip font-mono" @onclick='() => OpenPreset("/automata", "tm-palindrome")'>Palindromes TM</button>
-                    <button type="button" class="bp-chip font-mono" @onclick='() => OpenPreset("/automata", "pda-anbn")'>a^n b^n PDA</button>
-                    <button type="button" class="bp-chip font-mono" @onclick='() => OpenPreset("/automata", "dfa-contains-aba")'>Contains "aba" DFA</button>
-                    <button type="button" class="bp-chip font-mono" @onclick='() => OpenPreset("/automata", "cfg-arith")'>Arithmetic CFG</button>
-                </div>
-            </article>
+                    <div class="w-full flex items-center justify-between text-xs" style="color: rgba(255,255,255,0.82);">
+                        <span>Click to advance token</span>
+                        <span class="font-mono">@(_fsmStep == 2 ? "accept" : "step " + (_fsmStep + 1) + "/3")</span>
+                    </div>
+                </button>
 
-            @* Right Companion Tile: Algorithm Runtime Analyzer (5 cols) *@
-            <article class="lg:col-span-5 bp-card p-5 flex flex-col justify-between gap-4">
-                <div class="space-y-3.5">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="space-y-1">
-                            <h2 class="text-base font-semibold tracking-tight">Algorithm Runtime Analyzer</h2>
-                            <p class="text-xs leading-relaxed" style="color: var(--muted);">
-                                Snap interlocking blocks, customize elementary operation weights, and inspect exact rational summations and Master Theorem proofs.
-                            </p>
-                        </div>
-                        <a href="/daa" class="bp-btn-secondary shrink-0">Open</a>
+                @* Piece 2: Acid Lime Complexity Arch *@
+                <button type="button"
+                        data-toy-piece="complexity"
+                        class="toy-piece toy-piece-arch toy-block-lime min-h-[172px]"
+                        @onclick="CycleComplexityToy"
+                        aria-label="Cycle interactive asymptotic complexity bars">
+                    <div class="w-full flex items-center justify-between gap-2">
+                        <span class="font-display text-base font-bold tracking-tight">Growth</span>
+                        <span class="font-mono text-xs font-semibold px-2.5 py-0.5 rounded-full" style="background: rgba(17,33,4,0.12); color: var(--toy-lime-ink);">
+                            @ComplexityLabel
+                        </span>
                     </div>
 
-                    <div class="bp-well-grid p-3.5 h-40 flex flex-col justify-between font-mono text-xs">
-                        <div class="space-y-2">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="px-2.5 py-1 rounded-md text-white text-[11px] font-medium" style="background: var(--accent);">for i = 1; i &lt;= n; i++</span>
-                                <span class="tnum text-[11px]" style="color: var(--muted);">n + 1</span>
-                            </div>
-                            <div class="ml-3 px-2.5 py-2 rounded-lg border border-dashed flex items-center justify-between gap-2"
-                                 style="border-color: var(--warning); background: var(--surface);">
-                                <span class="text-[11px] truncate">for j = 1; j &lt;= i; j++</span>
-                                <span class="text-[11px] font-semibold shrink-0" style="color: var(--warning);">T_in(i) = 4i + 2</span>
-                            </div>
-                        </div>
-                        <div class="flex items-center justify-between pt-2" style="border-top: 1px solid var(--border);">
-                            <span class="font-semibold tnum" style="color: var(--text);">T(n) = 2n² + 6n + 3</span>
-                            <span class="bp-pill bp-pill-accent text-[11px]">Θ(n²)</span>
-                        </div>
+                    <div data-toy-visual class="w-full h-16 flex items-end gap-2 my-2 px-1" aria-hidden="true">
+                        @foreach (var h in ComplexityBars)
+                        {
+                            <div class="flex-1 rounded-t-lg transition-all duration-300"
+                                 style="height: @(h)%; background: var(--toy-lime-ink);"></div>
+                        }
                     </div>
-                </div>
 
-                <div class="flex flex-wrap items-center gap-1.5 pt-1">
-                    <button type="button" class="bp-chip font-mono" @onclick='() => OpenPreset("/daa", "nested-3")'>3-Level Nested Loop</button>
-                    <button type="button" class="bp-chip font-mono" @onclick='() => OpenPreset("/daa", "log-base2")'>Log Loop (i *= 2)</button>
-                    <button type="button" class="bp-chip font-mono" @onclick='() => OpenPreset("/daa", "recur-nlogn")'>2T(n/2) + n</button>
-                </div>
-            </article>
+                    <div class="text-xs font-medium" style="color: rgba(17,33,4,0.76);">
+                        Tap to morph bound
+                    </div>
+                </button>
 
-            @* Full-Width Horizontal Showcase: Tree & Graph Tracer (12 cols) *@
-            <article class="lg:col-span-12 bp-card p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-                <div class="lg:col-span-5 space-y-3.5">
-                    <div class="space-y-1">
-                        <h2 class="text-base font-semibold tracking-tight">Tree &amp; Graph Tracer</h2>
-                        <p class="text-xs leading-relaxed" style="color: var(--muted);">
-                            Step backward and forward through balanced trees and weighted graphs with synchronized pseudocode, four live graph representations, click-to-build editing, and configurable rulesets.
+                @* Piece 3: Bubblegum Coral Tree Rotation Block *@
+                <button type="button"
+                        data-toy-piece="tree"
+                        class="toy-piece toy-piece-round toy-block-pink min-h-[172px]"
+                        @onclick="CycleTreeToy"
+                        aria-label="Cycle interactive AVL tree rotation">
+                    <div class="w-full flex items-center justify-between gap-2">
+                        <span class="font-display text-base font-bold tracking-tight">Rotation</span>
+                        <span class="font-mono text-xs font-semibold px-2.5 py-0.5 rounded-full" style="background: rgba(42,7,24,0.12); color: var(--toy-pink-ink);">
+                            @TreeModeLabel
+                        </span>
+                    </div>
+
+                    <div data-toy-visual class="w-full flex items-center justify-center my-1">
+                        <svg class="w-36 h-16" viewBox="0 0 144 64" fill="none" aria-hidden="true">
+                            @if (_treeStep == 0)
+                            {
+                                <g>
+                                    <line x1="72" y1="16" x2="38" y2="48" stroke="#2A0718" stroke-width="2.4" />
+                                    <line x1="72" y1="16" x2="106" y2="48" stroke="#2A0718" stroke-width="2.4" />
+                                    <circle cx="72" cy="16" r="12" fill="#2A0718" />
+                                    <circle cx="38" cy="48" r="11" fill="#FFFFFF" stroke="#2A0718" stroke-width="2.2" />
+                                    <circle cx="106" cy="48" r="11" fill="#FFFFFF" stroke="#2A0718" stroke-width="2.2" />
+                                    <text x="72" y="20" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700" font-family="IBM Plex Mono, monospace">20</text>
+                                    <text x="38" y="52" text-anchor="middle" fill="#2A0718" font-size="10" font-weight="700" font-family="IBM Plex Mono, monospace">10</text>
+                                    <text x="106" y="52" text-anchor="middle" fill="#2A0718" font-size="10" font-weight="700" font-family="IBM Plex Mono, monospace">30</text>
+                                </g>
+                            }
+                            else if (_treeStep == 1)
+                            {
+                                <g>
+                                    <line x1="100" y1="14" x2="68" y2="34" stroke="#2A0718" stroke-width="2.4" />
+                                    <line x1="68" y1="34" x2="36" y2="52" stroke="#2A0718" stroke-width="2.4" />
+                                    <circle cx="100" cy="14" r="11" fill="#2A0718" />
+                                    <circle cx="68" cy="34" r="11" fill="#FFFFFF" stroke="#2A0718" stroke-width="2.2" />
+                                    <circle cx="36" cy="52" r="11" fill="#FFFFFF" stroke="#2A0718" stroke-width="2.2" />
+                                    <text x="100" y="18" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700" font-family="IBM Plex Mono, monospace">30</text>
+                                    <text x="68" y="38" text-anchor="middle" fill="#2A0718" font-size="10" font-weight="700" font-family="IBM Plex Mono, monospace">20</text>
+                                    <text x="36" y="56" text-anchor="middle" fill="#2A0718" font-size="10" font-weight="700" font-family="IBM Plex Mono, monospace">10</text>
+                                </g>
+                            }
+                            else
+                            {
+                                <g>
+                                    <line x1="44" y1="14" x2="76" y2="34" stroke="#2A0718" stroke-width="2.4" />
+                                    <line x1="76" y1="34" x2="108" y2="52" stroke="#2A0718" stroke-width="2.4" />
+                                    <circle cx="44" cy="14" r="11" fill="#2A0718" />
+                                    <circle cx="76" cy="34" r="11" fill="#FFFFFF" stroke="#2A0718" stroke-width="2.2" />
+                                    <circle cx="108" cy="52" r="11" fill="#FFFFFF" stroke="#2A0718" stroke-width="2.2" />
+                                    <text x="44" y="18" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="700" font-family="IBM Plex Mono, monospace">10</text>
+                                    <text x="76" y="38" text-anchor="middle" fill="#2A0718" font-size="10" font-weight="700" font-family="IBM Plex Mono, monospace">20</text>
+                                    <text x="108" y="56" text-anchor="middle" fill="#2A0718" font-size="10" font-weight="700" font-family="IBM Plex Mono, monospace">30</text>
+                                </g>
+                            }
+                        </svg>
+                    </div>
+
+                    <div class="text-xs font-medium" style="color: rgba(42,7,24,0.78);">
+                        Tap to rebalance
+                    </div>
+                </button>
+            </div>
+        </section>
+
+        @* ================================================================
+           WORKBENCHES — Exposed 3-Column Modular Launch Grid
+           ================================================================ *@
+        <section aria-label="Core workbenches" class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            @* Automata Studio *@
+            <article data-toy-tile class="toy-studio-tile gap-6">
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between gap-3">
+                        <a href="/automata" class="toy-studio-badge toy-block-cobalt">Automata</a>
+                        <a href="/automata" class="text-xs font-semibold underline underline-offset-4" style="color: var(--muted);">Open studio</a>
+                    </div>
+                    <div class="space-y-1.5">
+                        <h2 class="font-display text-2xl font-bold tracking-tight" style="color: var(--text);">Automata &amp; Languages</h2>
+                        <p class="text-[13.5px] leading-relaxed" style="color: var(--muted);">
+                            Synthesize DFA, NFA, PDA, CFG, and Turing machine schemas from specs, trace strings, and inspect formal tuples.
                         </p>
                     </div>
+                </div>
 
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" class="bp-chip" @onclick='() => OpenPreset("/structures", "splay-delete")'>Splay Deletion</button>
-                        <button type="button" class="bp-chip" @onclick='() => OpenPreset("/structures", "tree24-split")'>(2,4) Overflow</button>
-                        <button type="button" class="bp-chip" @onclick='() => OpenPreset("/structures", "rb-demo")'>Red-Black Mirror</button>
-                        <button type="button" class="bp-chip" @onclick='() => OpenPreset("/structures", "graph-airport")'>Dijkstra &amp; MST</button>
+                <div class="flex flex-wrap gap-2 pt-3 border-t" style="border-color: var(--rule);">
+                    <button type="button" class="toy-preset-pill" @onclick='() => OpenStudio("/automata?mode=fa")'>DFA / NFA</button>
+                    <button type="button" class="toy-preset-pill" @onclick='() => OpenStudio("/automata?mode=pda")'>PDA</button>
+                    <button type="button" class="toy-preset-pill" @onclick='() => OpenStudio("/automata?mode=cfg")'>CFG</button>
+                    <button type="button" class="toy-preset-pill" @onclick='() => OpenStudio("/automata?mode=tm")'>Turing Machine</button>
+                </div>
+            </article>
+
+            @* Runtime Analyzer *@
+            <article data-toy-tile class="toy-studio-tile gap-6">
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between gap-3">
+                        <a href="/daa" class="toy-studio-badge toy-block-lime">Runtime</a>
+                        <a href="/daa" class="text-xs font-semibold underline underline-offset-4" style="color: var(--muted);">Open studio</a>
                     </div>
-
-                    <div class="pt-1">
-                        <a href="/structures" class="bp-btn-secondary">Open Tree &amp; Graph Tracer</a>
+                    <div class="space-y-1.5">
+                        <h2 class="font-display text-2xl font-bold tracking-tight" style="color: var(--text);">Runtime Analyzer</h2>
+                        <p class="text-[13.5px] leading-relaxed" style="color: var(--muted);">
+                            Assemble pseudocode blocks or recurrences to derive exact step polynomials, Master Theorem cases, and growth charts.
+                        </p>
                     </div>
                 </div>
 
-                <div class="lg:col-span-7 bp-well-grid p-4 h-36 flex items-center justify-center">
-                    <svg viewBox="0 0 540 110" class="w-full h-full" aria-hidden="true">
-                        @* Left mini Red-Black tree with smooth cubic curves *@
-                        <g transform="translate(20, 4)">
-                            <path d="M90 22 C 90 42, 46 42, 46 62" fill="none" stroke="var(--control)" stroke-width="1.6" />
-                            <path d="M90 22 C 90 42, 134 42, 134 62" fill="none" stroke="var(--accent)" stroke-width="2" />
-                            <path d="M134 62 C 134 78, 108 78, 108 90" fill="none" stroke="var(--control)" stroke-width="1.4" />
-                            <path d="M134 62 C 134 78, 160 78, 160 90" fill="none" stroke="var(--control)" stroke-width="1.4" />
-                            <circle cx="90" cy="22" r="15" fill="var(--rb-black-bg)" />
-                            <text x="90" y="26" text-anchor="middle" fill="#fff" font-family="var(--font-mono)" font-size="11" font-weight="600">20</text>
-                            <circle cx="46" cy="62" r="14" fill="var(--rb-red-bg)" />
-                            <text x="46" y="66" text-anchor="middle" fill="#fff" font-family="var(--font-mono)" font-size="11" font-weight="600">10</text>
-                            <circle cx="134" cy="62" r="18" fill="none" stroke="var(--rb-red-bg)" stroke-width="3" stroke-opacity="0.22" />
-                            <circle cx="134" cy="62" r="14" fill="var(--rb-red-bg)" />
-                            <text x="134" y="66" text-anchor="middle" fill="#fff" font-family="var(--font-mono)" font-size="11" font-weight="600">30</text>
-                            <rect x="102" y="84" width="12" height="12" rx="2.5" fill="var(--rb-black-bg)" />
-                            <rect x="154" y="84" width="12" height="12" rx="2.5" fill="var(--rb-black-bg)" />
-                        </g>
+                <div class="flex flex-wrap gap-2 pt-3 border-t" style="border-color: var(--rule);">
+                    <button type="button" class="toy-preset-pill" @onclick='() => OpenStudio("/daa?tab=blocks")'>Visual Blocks</button>
+                    <button type="button" class="toy-preset-pill" @onclick='() => OpenStudio("/daa?tab=recurrence")'>Recurrence</button>
+                    <button type="button" class="toy-preset-pill" @onclick='() => OpenStudio("/daa?tab=cases")'>Best / Worst</button>
+                </div>
+            </article>
 
-                        @* Divider *@
-                        <line x1="255" y1="16" x2="255" y2="94" stroke="var(--border)" stroke-dasharray="3 3" />
+            @* Trees & Graphs *@
+            <article data-toy-tile class="toy-studio-tile gap-6">
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between gap-3">
+                        <a href="/structures" class="toy-studio-badge toy-block-pink">Structures</a>
+                        <a href="/structures" class="text-xs font-semibold underline underline-offset-4" style="color: var(--muted);">Open studio</a>
+                    </div>
+                    <div class="space-y-1.5">
+                        <h2 class="font-display text-2xl font-bold tracking-tight" style="color: var(--text);">Trees &amp; Graphs</h2>
+                        <p class="text-[13.5px] leading-relaxed" style="color: var(--muted);">
+                            Step through rotations, splits, and shortest-path frontiers across BST, AVL, Red-Black, Splay, 2-4 Trees, and Graphs.
+                        </p>
+                    </div>
+                </div>
 
-                        @* Right mini Weighted Graph *@
-                        <g transform="translate(295, 6)">
-                            <line x1="36" y1="30" x2="118" y2="20" stroke="var(--positive)" stroke-width="2.2" />
-                            <line x1="36" y1="30" x2="96" y2="82" stroke="var(--control)" stroke-width="1.6" />
-                            <line x1="118" y1="20" x2="196" y2="54" stroke="var(--accent)" stroke-width="2.2" />
-                            <line x1="96" y1="82" x2="196" y2="54" stroke="var(--control)" stroke-width="1.6" />
-                            <circle cx="36" cy="30" r="17" fill="var(--pill-positive-bg)" stroke="var(--positive)" stroke-width="1.8" />
-                            <text x="36" y="34" text-anchor="middle" fill="var(--pill-positive-ink)" font-family="var(--font-mono)" font-size="10.5" font-weight="600">BWI</text>
-                            <circle cx="118" cy="20" r="17" fill="var(--pill-positive-bg)" stroke="var(--positive)" stroke-width="1.8" />
-                            <text x="118" y="24" text-anchor="middle" fill="var(--pill-positive-ink)" font-family="var(--font-mono)" font-size="10.5" font-weight="600">JFK</text>
-                            <circle cx="196" cy="54" r="21" fill="none" stroke="var(--accent)" stroke-width="3" stroke-opacity="0.22" />
-                            <circle cx="196" cy="54" r="17" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8" />
-                            <text x="196" y="58" text-anchor="middle" fill="var(--accent)" font-family="var(--font-mono)" font-size="10.5" font-weight="600">ORD</text>
-                            <circle cx="96" cy="82" r="16" fill="var(--surface)" stroke="var(--control)" stroke-width="1.5" />
-                            <text x="96" y="86" text-anchor="middle" fill="var(--text)" font-family="var(--font-mono)" font-size="10.5" font-weight="600">MIA</text>
-                            <rect x="65" y="10" width="28" height="16" rx="4" fill="var(--surface)" stroke="var(--border)" />
-                            <text x="79" y="21" text-anchor="middle" fill="var(--positive)" font-family="var(--font-mono)" font-size="9.5" font-weight="600">184</text>
-                            <rect x="148" y="26" width="28" height="16" rx="4" fill="var(--surface)" stroke="var(--border)" />
-                            <text x="162" y="37" text-anchor="middle" fill="var(--accent)" font-family="var(--font-mono)" font-size="9.5" font-weight="600">740</text>
-                        </g>
-                    </svg>
+                <div class="flex flex-wrap gap-2 pt-3 border-t" style="border-color: var(--rule);">
+                    <button type="button" class="toy-preset-pill" @onclick='() => OpenStudio("/structures?mode=avl")'>AVL</button>
+                    <button type="button" class="toy-preset-pill" @onclick='() => OpenStudio("/structures?mode=rbt")'>Red-Black</button>
+                    <button type="button" class="toy-preset-pill" @onclick='() => OpenStudio("/structures?mode=24")'>2-4 Tree</button>
+                    <button type="button" class="toy-preset-pill" @onclick='() => OpenStudio("/structures?mode=graph")'>Dijkstra / BFS</button>
                 </div>
             </article>
         </section>
 
-        @* Recent Workspaces Ledger *@
-        <section class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                    <h2 class="text-sm font-semibold">Recent session activity</h2>
-                    <span class="bp-pill bp-pill-neutral font-mono tnum">@AppState.RecentWorkspaces.Count saved</span>
+        @* ================================================================
+           RECENT SESSION LEDGER (Only shown when session history exists)
+           ================================================================ *@
+        @if (AppState.RecentWorkspaces.Count > 0)
+        {
+            <section data-toy-tile class="toy-block toy-block-surface p-5 sm:p-6 space-y-3" aria-label="Recent activity">
+                <div class="flex items-center justify-between gap-3">
+                    <h2 class="font-display text-lg font-bold tracking-tight" style="color: var(--text);">Recent Activity</h2>
+                    <span class="text-xs font-medium tnum" style="color: var(--faint);">@AppState.RecentWorkspaces.Count saved</span>
                 </div>
-                <button type="button" class="bp-btn-ghost !h-7 text-xs" @onclick="() => AppState.SetSettingsOpen(true)">
-                    Backup or import JSON
-                </button>
-            </div>
-
-            @if (AppState.RecentWorkspaces.Count == 0)
-            {
-                <div class="rounded-xl px-4 py-3.5 text-xs flex flex-wrap items-center justify-between gap-3 border border-dashed"
-                     style="border-color: var(--control); color: var(--muted);">
-                    <span>No saved sessions yet. Launch any preset above to begin recording your study history locally.</span>
-                    <button type="button" class="bp-btn-secondary !h-7 text-xs" @onclick='() => OpenPreset("/automata", "tm-palindrome")'>
-                        Try Palindromes TM
-                    </button>
-                </div>
-            }
-            else
-            {
-                <div class="bp-card divide-y overflow-hidden" style="border-color: var(--border);">
-                    @foreach (var doc in AppState.RecentWorkspaces)
+                <div class="divide-y" style="border-color: var(--rule);">
+                    @foreach (var item in AppState.RecentWorkspaces.Take(5))
                     {
                         <button type="button"
-                                class="w-full text-left flex items-center justify-between gap-4 px-4 py-2.5 hover:bg-[var(--raised)] transition-colors cursor-pointer"
-                                style="border-color: var(--rule);"
-                                @onclick="() => OpenRecent(doc)">
+                                class="w-full py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer group"
+                                @onclick="() => OpenStudio(StudioRoute(item.Studio))">
                             <div class="min-w-0">
-                                <div class="text-sm font-medium truncate">@doc.Title</div>
-                                <div class="text-xs truncate" style="color: var(--muted);">@doc.Subtitle</div>
+                                <div class="text-sm font-semibold truncate group-hover:underline" style="color: var(--text);">@item.Title</div>
+                                <div class="text-xs truncate" style="color: var(--muted);">@item.Subtitle</div>
                             </div>
-                            <div class="flex items-center gap-2.5 shrink-0">
-                                <span class="bp-pill bp-pill-neutral text-[11px]">@doc.Studio</span>
-                                <span class="text-xs font-mono tnum" style="color: var(--faint);">@doc.UpdatedAt.ToLocalTime().ToString("HH:mm")</span>
-                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0" style="background: var(--raised); color: var(--muted);">
+                                @item.Studio
+                            </span>
                         </button>
                     }
                 </div>
-            }
-        </section>
+            </section>
+        }
+
+        @* ================================================================
+           SIGNATURE CLOSING — Full-Width Modular Color-Block Footer
+           ================================================================ *@
+        <footer class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2" aria-label="Quick studio destinations">
+            <a href="/automata" data-toy-footer class="toy-footer-tile toy-block-cobalt">
+                <span class="text-xs font-semibold opacity-80">Formal Models</span>
+                <span class="font-display text-2xl font-bold tracking-tight">Automata</span>
+            </a>
+
+            <a href="/daa" data-toy-footer class="toy-footer-tile toy-block-lime">
+                <span class="text-xs font-semibold opacity-80">Asymptotics</span>
+                <span class="font-display text-2xl font-bold tracking-tight">Runtime</span>
+            </a>
+
+            <a href="/structures" data-toy-footer class="toy-footer-tile toy-block-pink">
+                <span class="text-xs font-semibold opacity-80">Visual Tracers</span>
+                <span class="font-display text-2xl font-bold tracking-tight">Structures</span>
+            </a>
+
+            <button type="button" data-toy-footer class="toy-footer-tile toy-block-olive" @onclick="() => AppState.SetSettingsOpen(true)">
+                <span class="text-xs font-semibold opacity-80">Theme &amp; Data</span>
+                <span class="font-display text-2xl font-bold tracking-tight">Settings</span>
+            </button>
+        </footer>
     </div>
 </div>
 
 @code {
-    protected override void OnInitialized()
+    private ElementReference _homeRoot;
+    private bool _motionMounted;
+
+    // Interactive Modular CS Toybox states
+    private int _fsmStep;
+    private int _complexityStep = 1;
+    private int _treeStep;
+
+    private string FsmStatusLabel => _fsmStep switch
     {
-        AppState.OnChange += OnAppStateChanged;
-    }
+        0 => "start: q0",
+        1 => "read 'a' -> q1",
+        _ => "read 'b' -> accept"
+    };
 
-    private void OnAppStateChanged() => InvokeAsync(StateHasChanged);
-
-    public void Dispose()
+    private string ComplexityLabel => _complexityStep switch
     {
-        AppState.OnChange -= OnAppStateChanged;
-    }
+        0 => "O(1)",
+        1 => "O(log n)",
+        2 => "O(n)",
+        _ => "O(n^2)"
+    };
 
-    private void OpenPreset(string route, string presetKey)
+    private int[] ComplexityBars => _complexityStep switch
     {
-        AppState.PendingPresetKey = presetKey;
-        Nav.NavigateTo(route);
-    }
+        0 => [34, 34, 34, 34, 34, 34],
+        1 => [18, 42, 58, 68, 76, 82],
+        2 => [16, 32, 48, 64, 80, 96],
+        _ => [10, 18, 30, 48, 72, 100]
+    };
 
-    private void OpenRecent(WorkspaceDocument doc)
+    private string TreeModeLabel => _treeStep switch
     {
-        AppState.PendingPresetKey = null;
-        AppState.PendingAutomataSpec = null;
-        AppState.PendingAutomataAlphabet = null;
+        0 => "AVL OK",
+        1 => "LL Skew",
+        _ => "RR Skew"
+    };
 
-        if (doc.Payload.ValueKind == JsonValueKind.Object)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
         {
-            if (doc.Payload.TryGetProperty("customSpec", out var specProp) &&
-                specProp.ValueKind == JsonValueKind.String)
+            try
             {
-                AppState.PendingAutomataSpec = specProp.GetString();
-                if (doc.Payload.TryGetProperty("alphabet", out var alphaProp) &&
-                    alphaProp.ValueKind == JsonValueKind.String)
-                {
-                    AppState.PendingAutomataAlphabet = alphaProp.GetString();
-                }
+                await JS.InvokeVoidAsync("SuperCs.toybox.mountHomeToybox", _homeRoot);
+                _motionMounted = true;
             }
-            else if (doc.Payload.TryGetProperty("preset", out var presetProp) &&
-                presetProp.ValueKind == JsonValueKind.String)
-            {
-                AppState.PendingPresetKey = presetProp.GetString();
-            }
+            catch { }
         }
+    }
 
-        var target = doc.Studio switch
+    private async Task StepFsmToy()
+    {
+        _fsmStep = (_fsmStep + 1) % 3;
+        await PulsePieceAsync("fsm");
+    }
+
+    private async Task CycleComplexityToy()
+    {
+        _complexityStep = (_complexityStep + 1) % 4;
+        await PulsePieceAsync("complexity");
+    }
+
+    private async Task CycleTreeToy()
+    {
+        _treeStep = (_treeStep + 1) % 3;
+        await PulsePieceAsync("tree");
+    }
+
+    private async Task PulsePieceAsync(string pieceId)
+    {
+        try
         {
-            StudioKind.Automata => "/automata",
-            StudioKind.Algorithms => "/daa",
-            _ => "/structures"
-        };
-        Nav.NavigateTo(target);
+            await JS.InvokeVoidAsync("SuperCs.toybox.pulseToyTile", _homeRoot, pieceId);
+        }
+        catch { }
+    }
+
+    private void OpenStudio(string url) => Nav.NavigateTo(url);
+
+    private static string StudioRoute(SuperCsStudent.Core.Workspace.StudioKind studio) => studio switch
+    {
+        SuperCsStudent.Core.Workspace.StudioKind.Automata => "/automata",
+        SuperCsStudent.Core.Workspace.StudioKind.Algorithms => "/daa",
+        _ => "/structures"
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_motionMounted)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("SuperCs.toybox.disposeHomeToybox", _homeRoot);
+            }
+            catch { }
+        }
     }
 }

@@ -343,6 +343,24 @@ public sealed class TmSchemaBuilder
         {
             throw new InvalidOperationException("Schema must contain at least one node.");
         }
-        return new TmSchema(_name, _nodes, _edges, _startNodeId, _alphabet, _blank, _headStart);
+
+        var reachable = new HashSet<string>(StringComparer.Ordinal) { _startNodeId };
+        var queue = new Queue<string>();
+        queue.Enqueue(_startNodeId);
+        while (queue.Count > 0)
+        {
+            var cur = queue.Dequeue();
+            foreach (var edge in _edges)
+            {
+                if (string.Equals(edge.FromNodeId, cur, StringComparison.Ordinal) && reachable.Add(edge.ToNodeId))
+                {
+                    queue.Enqueue(edge.ToNodeId);
+                }
+            }
+        }
+
+        var prunedNodes = _nodes.Where(n => reachable.Contains(n.Id)).ToList();
+        var prunedEdges = _edges.Where(e => reachable.Contains(e.FromNodeId) && reachable.Contains(e.ToNodeId)).ToList();
+        return new TmSchema(_name, prunedNodes, prunedEdges, _startNodeId, _alphabet, _blank, _headStart);
     }
 }

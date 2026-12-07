@@ -105,8 +105,18 @@
         <button type="button" class="bp-btn-ghost !h-7 !w-7 !p-0 text-xs font-mono" title="Zoom in" aria-label="Zoom in" @onclick="() => Zoom(1.18)">+</button>
         <span class="w-px h-4 mx-0.5" style="background: var(--border);"></span>
         <button type="button" class="bp-btn-ghost !h-7 !px-2 text-xs" title="Reset node positions and custom arrows" aria-label="Reset node positions" @onclick="ResetLayout">Reset</button>
-        <button type="button" class="bp-btn-ghost !h-7 !px-2 text-xs" title="Export SVG" aria-label="Export diagram as SVG" @onclick="ExportSvg">SVG</button>
-        <button type="button" class="bp-btn-ghost !h-7 !px-2 text-xs" title="Export PNG" aria-label="Export diagram as PNG" @onclick="ExportPng">PNG</button>
+        @if (OnClear.HasDelegate)
+        {
+            <button type="button"
+                    class="bp-btn-ghost !h-7 !w-7 !p-0 hover:!text-[var(--negative)]"
+                    title="@ClearTitle"
+                    aria-label="@ClearTitle"
+                    @onclick="HandleClearClick">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                    <path d="M2.5 4.2h11M6 4.2V2.8a.6.6 0 0 1 .6-.6h2.8a.6.6 0 0 1 .6.6v1.4M4.3 4.2l.6 8.5a1 1 0 0 0 1 .9h4.2a1 1 0 0 0 1-.9l.6-8.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </button>
+        }
     </div>
 </div>
 
@@ -131,7 +141,8 @@
     [Parameter] public DiagramScene? Scene { get; set; }
     [Parameter] public bool SnapMotion { get; set; }
     [Parameter] public string? ErrorBanner { get; set; }
-    [Parameter] public string ExportFileName { get; set; } = "diagram.svg";
+    [Parameter] public EventCallback OnClear { get; set; }
+    [Parameter] public string ClearTitle { get; set; } = "Clear diagram";
     [Parameter] public string? Class { get; set; }
 
     [Parameter] public bool EnableConnectHandles { get; set; }
@@ -177,9 +188,16 @@
                 });
             }
 
-            if (Scene is not null && !ReferenceEquals(_lastScene, Scene))
+            if (!ReferenceEquals(_lastScene, Scene))
             {
                 _lastScene = Scene;
+                if (Scene is null)
+                {
+                    _inspectedEdgeId = null;
+                    _inspectedEdgeLabel = null;
+                    _inspectedWaypointCount = 0;
+                    _inspectedWaypointIndex = -1;
+                }
                 await JS.InvokeVoidAsync("SuperCs.svg.renderScene", _host, Scene, SnapMotion);
             }
         }
@@ -294,23 +312,16 @@
         if (_mounted) await JS.InvokeVoidAsync("SuperCs.svg.resetNodeOffsets", _host);
     }
 
-    private async Task ExportSvg()
+    private async Task HandleClearClick()
     {
-        if (!_mounted) return;
-        var markup = await JS.InvokeAsync<string>("SuperCs.svg.exportSvgMarkup", _host);
-        if (!string.IsNullOrWhiteSpace(markup))
+        _inspectedEdgeId = null;
+        _inspectedEdgeLabel = null;
+        _inspectedWaypointCount = 0;
+        _inspectedWaypointIndex = -1;
+        if (OnClear.HasDelegate)
         {
-            await JS.InvokeVoidAsync("SuperCs.storage.downloadTextFile", ExportFileName, markup, "image/svg+xml;charset=utf-8");
+            await OnClear.InvokeAsync();
         }
-    }
-
-    private async Task ExportPng()
-    {
-        if (!_mounted) return;
-        var pngName = ExportFileName.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
-            ? ExportFileName[..^4] + ".png"
-            : ExportFileName + ".png";
-        await JS.InvokeAsync<bool>("SuperCs.svg.exportPngFile", _host, pngName, 2);
     }
 
     public async ValueTask DisposeAsync()

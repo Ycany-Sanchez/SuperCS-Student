@@ -959,40 +959,20 @@ public sealed class RedBlackTreeTracer
         string? badge = null,
         IReadOnlyDictionary<string, string>? stateOverrides = null,
         string? doubleBlackSentinelParentId = null,
-        bool doubleBlackSentinelIsLeft = false)
-    {
-        var state = BuildSnapshot(title, stateOverrides, doubleBlackSentinelParentId, doubleBlackSentinelIsLeft);
-        return new TraceStep<TreeStepState>(
-            stepIndex,
-            title,
-            explanation,
-            activeLine,
-            state,
-            highlightedNodes,
-            highlightedEdges ?? Array.Empty<string>(),
-            opCode,
-            badge);
-    }
+        bool doubleBlackSentinelIsLeft = false) =>
+        TreeLayoutHelpers.CreateStep(
+            stepIndex, title, explanation, activeLine,
+            BuildSnapshot(title, stateOverrides, doubleBlackSentinelParentId, doubleBlackSentinelIsLeft),
+            highlightedNodes, highlightedEdges, opCode, badge);
 
     private static int CountNodes(RbNode? node) =>
-        node is null ? 0 : 1 + CountNodes(node.Left) + CountNodes(node.Right);
+        TreeLayoutHelpers.CountBinaryNodes(node, n => n.Left, n => n.Right);
 
-    private static bool VerifySubtreeParents(RbNode node)
-    {
-        if (node.Left is not null && (node.Left.Parent != node || !VerifySubtreeParents(node.Left)))
-            return false;
-        if (node.Right is not null && (node.Right.Parent != node || !VerifySubtreeParents(node.Right)))
-            return false;
-        return true;
-    }
+    private static bool VerifySubtreeParents(RbNode node) =>
+        TreeLayoutHelpers.VerifyBinaryParents(node, n => n.Left, n => n.Right, n => n.Parent);
 
-    private static bool VerifyBstRange(RbNode? node, int? min, int? max)
-    {
-        if (node is null) return true;
-        if (min.HasValue && node.Key <= min.Value) return false;
-        if (max.HasValue && node.Key >= max.Value) return false;
-        return VerifyBstRange(node.Left, min, node.Key) && VerifyBstRange(node.Right, node.Key, max);
-    }
+    private static bool VerifyBstRange(RbNode? node, int? min, int? max) =>
+        TreeLayoutHelpers.VerifyBstRange(node, min, max, n => n.Key, n => n.Left, n => n.Right);
 
     private static bool TryComputeBlackDepth(RbNode? node, out int blackDepth)
     {
