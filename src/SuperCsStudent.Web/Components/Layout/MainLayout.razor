@@ -128,8 +128,8 @@
 
     private bool IsStudioRoute => CurrentPath != "/";
 
-    // Slim 56px icon rail on studio workbenches by default (+168px horizontal canvas gain); expanded on Hub
-    private bool EffectiveSidebarCollapsed => _userSidebarOverride ?? IsStudioRoute;
+    // Expanded sidebar by default across Hub and studio workbenches; collapsible anytime
+    private bool EffectiveSidebarCollapsed => _userSidebarOverride ?? false;
 
     private void ToggleEffectiveSidebar()
     {

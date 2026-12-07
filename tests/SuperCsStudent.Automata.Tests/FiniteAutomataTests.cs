@@ -477,4 +477,27 @@ public class FiniteAutomataTests
         Assert.False(naturalNegDfa.Accepts("aaaaaa"));
         Assert.False(naturalNegDfa.Accepts("baaba"));
     }
+
+    [Fact]
+    public void ToRegex_UsesPlusUnionAndRoundTripsEquivalentLanguage()
+    {
+        var specs = new[] { "contains aba", "starts with ab", "ends with ba", "even b" };
+        foreach (var spec in specs)
+        {
+            var dfa = SuperCsStudent.Automata.Synthesis.LanguageSpecCompiler.CompileConstraintToDfa(spec);
+            var nfa = SuperCsStudent.Automata.Synthesis.LanguageSpecCompiler.CompileConstraintToNfa(spec).Nfa;
+
+            var dfaRx = FaOperations.ToRegex(dfa);
+            var nfaRx = FaOperations.ToRegex(nfa);
+
+            Assert.DoesNotContain('|', dfaRx);
+            Assert.DoesNotContain('|', nfaRx);
+
+            var dfaBack = RegexCompiler.Compile(dfaRx.Replace("ε", "e"), dfa.OrderedAlphabet).Dfa;
+            var nfaBack = RegexCompiler.Compile(nfaRx.Replace("ε", "e"), nfa.OrderedAlphabet).Dfa;
+
+            Assert.True(FaOperations.AreEquivalent(dfa, dfaBack).Result, $"DFA regex roundtrip failed for '{spec}': {dfaRx}");
+            Assert.True(FaOperations.AreEquivalent(dfa, nfaBack).Result, $"NFA regex roundtrip failed for '{spec}': {nfaRx}");
+        }
+    }
 }

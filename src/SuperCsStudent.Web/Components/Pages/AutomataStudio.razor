@@ -132,6 +132,14 @@
                     {
                         @if (ActiveDfa is not null)
                         {
+                            <div class="bp-formal-top space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-semibold">Regular Expression</span>
+                                    <span class="font-mono text-[11px]" style="color: var(--muted);">L(M)</span>
+                                </div>
+                                <pre class="text-[12px] font-mono whitespace-pre-wrap break-all max-h-36 overflow-y-auto p-2 rounded" style="background: var(--surface); border: 1px solid var(--border); color: var(--text);">@(_faDisplayRegex ?? FaOperations.ToRegex(ActiveDfa))</pre>
+                            </div>
+
                             <details open class="bp-formal-top bp-formal-collapsible">
                                 <summary class="flex items-center justify-between gap-2">
                                     <span class="inline-flex items-center gap-1.5 text-xs font-semibold">
@@ -322,6 +330,14 @@
                     {
                         @if (_currentNfa is not null)
                         {
+                            <div class="bp-formal-top space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-semibold">Regular Expression</span>
+                                    <span class="font-mono text-[11px]" style="color: var(--muted);">L(M)</span>
+                                </div>
+                                <pre class="text-[12px] font-mono whitespace-pre-wrap break-all max-h-36 overflow-y-auto p-2 rounded" style="background: var(--surface); border: 1px solid var(--border); color: var(--text);">@(_nfaDisplayRegex ?? FaOperations.ToRegex(_currentNfa))</pre>
+                            </div>
+
                             <details open class="bp-formal-top bp-formal-collapsible">
                                 <summary class="flex items-center justify-between gap-2">
                                     <span class="inline-flex items-center gap-1.5 text-xs font-semibold">
@@ -1443,6 +1459,7 @@
     private IReadOnlyList<string> _faSampleInputs = ["aba", "bbabaa", "aabb", "bbb", "e"];
     private string? _faError;
     private Dfa? _faMinDfa;
+    private string? _faDisplayRegex;
     private TraceTimeline<FaStepState>? _faTimeline;
     private DiagramScene? _lastValidFaScene;
     private int _faStepIndex;
@@ -1458,6 +1475,7 @@
     private IReadOnlyList<string> _nfaSampleInputs = ["aba", "ababa", "ab", "bbaba", "e"];
     private string? _nfaError;
     private Nfa? _currentNfa;
+    private string? _nfaDisplayRegex;
     private bool _nfaRequiredDeterminization;
     private string? _nfaDeterminizationReason;
     private IReadOnlyDictionary<string, IReadOnlyList<string>>? _nfaSubsetMap;
@@ -1555,8 +1573,8 @@
             CancelDebounce(ref _tmDebounceCts);
 
             _activeMode = snap.Mode;
-            _dfaExampleKey = snap.DfaExampleKey; _faSourceKind = snap.FaSourceKind; _faSpecText = snap.FaSpecText; _faAlphabetText = snap.FaAlphabetText; _faInput = snap.FaInput; _faSampleInputs = snap.FaSamples; _faMinDfa = snap.FaMinDfa; _faTimeline = snap.FaTimeline; _lastValidFaScene = snap.LastFaScene; _faStepIndex = snap.FaStepIndex; _faError = null;
-            _nfaExampleKey = snap.NfaExampleKey; _nfaSourceKind = snap.NfaSourceKind; _nfaSpecText = snap.NfaSpecText; _nfaAlphabetText = snap.NfaAlphabetText; _nfaInput = snap.NfaInput; _nfaSampleInputs = snap.NfaSamples; _currentNfa = snap.CurrentNfa; _nfaRequiredDeterminization = snap.NfaDet; _nfaDeterminizationReason = snap.NfaDetReason; _nfaSubsetMap = snap.NfaSubsetMap; _nfaTimeline = snap.NfaTimeline; _lastValidNfaScene = snap.LastNfaScene; _nfaStepIndex = snap.NfaStepIndex; _nfaError = null;
+            _dfaExampleKey = snap.DfaExampleKey; _faSourceKind = snap.FaSourceKind; _faSpecText = snap.FaSpecText; _faAlphabetText = snap.FaAlphabetText; _faInput = snap.FaInput; _faSampleInputs = snap.FaSamples; _faMinDfa = snap.FaMinDfa; _faDisplayRegex = null; _faTimeline = snap.FaTimeline; _lastValidFaScene = snap.LastFaScene; _faStepIndex = snap.FaStepIndex; _faError = null;
+            _nfaExampleKey = snap.NfaExampleKey; _nfaSourceKind = snap.NfaSourceKind; _nfaSpecText = snap.NfaSpecText; _nfaAlphabetText = snap.NfaAlphabetText; _nfaInput = snap.NfaInput; _nfaSampleInputs = snap.NfaSamples; _currentNfa = snap.CurrentNfa; _nfaDisplayRegex = null; _nfaRequiredDeterminization = snap.NfaDet; _nfaDeterminizationReason = snap.NfaDetReason; _nfaSubsetMap = snap.NfaSubsetMap; _nfaTimeline = snap.NfaTimeline; _lastValidNfaScene = snap.LastNfaScene; _nfaStepIndex = snap.NfaStepIndex; _nfaError = null;
             _cfgExampleKey = snap.CfgExampleKey; _cfgShowParseTree = snap.CfgShowTree; _cfgSynthSpec = snap.CfgSynthSpec; _cfgSynthAlphabet = snap.CfgSynthAlpha; _cfgText = snap.CfgText; _cfgInput = snap.CfgInput; _cfgSampleInputs = snap.CfgSamples; _currentCfg = snap.CurrentCfg; _cfgParseResult = snap.CfgParseResult; _cfgStepIndex = snap.CfgStepIndex; _cfgError = null; _cfgSynthError = null;
             _pdaExampleKey = snap.PdaExampleKey; _pdaSynthSpec = snap.PdaSynthSpec; _pdaSynthAlphabet = snap.PdaSynthAlpha; _pdaTransitionsText = snap.PdaTransitionsText; _pdaInput = snap.PdaInput; _pdaSampleInputs = snap.PdaSamples; _currentPda = snap.CurrentPda; _pdaResult = snap.PdaResult; _pdaStepIndex = snap.PdaStepIndex; _pdaError = null; _pdaSynthError = null;
             _tmExampleKey = snap.TmExampleKey; _tmSynthSpec = snap.TmSynthSpec; _tmSynthAlphabet = snap.TmSynthAlpha; _tmDslText = snap.TmDslText; _tmInput = snap.TmInput; _tmSampleInputs = snap.TmSamples; _tmHeadStart = snap.TmHeadStart; _tmScanDirection = snap.TmScanDirection; _tmCompiled = snap.TmCompiled; _tmTrace = snap.TmTrace; _lastValidTmScene = snap.LastTmScene; _tmStepIndex = snap.TmStepIndex; _tmError = null; _tmSynthError = null;
@@ -1760,6 +1778,7 @@
             if (compiled.MinimalDfa is not null)
             {
                 _faMinDfa = compiled.MinimalDfa;
+                _faDisplayRegex = ComputePreferredRegex(_faMinDfa, compiled.Nfa, compiled.ResolvedMode == LanguageSpecMode.Regex ? spec : null);
                 _faSpecText = spec;
                 _faAlphabetText = alphaRaw ?? string.Empty;
                 _faSourceKind = "auto";
@@ -2295,12 +2314,14 @@
             {
                 var compiled = LanguageSpecCompiler.CompileConstraint(_faSpecText, alpha);
                 _faMinDfa = compiled.MinimalDfa;
+                _faDisplayRegex = ComputePreferredRegex(_faMinDfa, compiled.Nfa);
                 ApplyFaSuggestedSamples(compiled.SuggestedTests, updateSamples);
             }
             else if (_faSourceKind == "regex")
             {
                 var compiled = RegexCompiler.Compile(_faSpecText, alpha);
                 _faMinDfa = compiled.MinimalDfa;
+                _faDisplayRegex = ComputePreferredRegex(_faMinDfa, compiled.Nfa, _faSpecText);
                 if (updateSamples)
                 {
                     var specRes = LanguageSpecCompiler.CompileRegex(_faSpecText, alpha);
@@ -2316,6 +2337,7 @@
                     return;
                 }
                 _faMinDfa = compiled.MinimalDfa;
+                _faDisplayRegex = ComputePreferredRegex(_faMinDfa, compiled.Nfa, compiled.ResolvedMode == LanguageSpecMode.Regex ? _faSpecText : null);
                 ApplyFaSuggestedSamples(compiled.SuggestedTests, updateSamples);
             }
 
@@ -2325,6 +2347,21 @@
         {
             _faError = ex.Message;
         }
+    }
+
+    private static string ComputePreferredRegex(Dfa? dfa, Nfa? compactNfa, string? directRegex = null)
+    {
+        if (!string.IsNullOrWhiteSpace(directRegex))
+        {
+            return directRegex.Trim().Replace("|", "+").Replace("∪", "+");
+        }
+
+        string? dfaRx = dfa is not null ? FaOperations.ToRegex(dfa) : null;
+        string? nfaRx = compactNfa is not null ? FaOperations.ToRegex(compactNfa) : null;
+
+        if (dfaRx is null) return nfaRx ?? "∅";
+        if (nfaRx is null) return dfaRx;
+        return nfaRx.Length <= dfaRx.Length ? nfaRx : dfaRx;
     }
 
     private void ApplyFaSuggestedSamples(IReadOnlyList<LanguageTestCase>? tests, bool updateSamples)
@@ -2452,6 +2489,7 @@
             {
                 var compiled = LanguageSpecCompiler.CompileConstraintToNfa(_nfaSpecText, alpha);
                 _currentNfa = compiled.Nfa;
+                _nfaDisplayRegex = ComputePreferredRegex(null, _currentNfa);
                 _nfaRequiredDeterminization = compiled.RequiredDeterminization;
                 _nfaDeterminizationReason = compiled.DeterminizationReason;
                 if (updateSamples)
@@ -2464,6 +2502,7 @@
             {
                 var compiled = RegexCompiler.Compile(_nfaSpecText, alpha);
                 _currentNfa = compiled.Nfa.CompactLiteralChains();
+                _nfaDisplayRegex = ComputePreferredRegex(null, _currentNfa, _nfaSpecText);
                 _nfaRequiredDeterminization = false;
                 _nfaDeterminizationReason = null;
                 if (updateSamples)
@@ -2483,6 +2522,7 @@
                 _currentNfa = compiled.ResolvedMode == LanguageSpecMode.Regex
                     ? compiled.Nfa.CompactLiteralChains()
                     : compiled.Nfa;
+                _nfaDisplayRegex = ComputePreferredRegex(null, _currentNfa, compiled.ResolvedMode == LanguageSpecMode.Regex ? _nfaSpecText : null);
                 _nfaRequiredDeterminization = compiled.NfaRequiredDeterminization;
                 _nfaDeterminizationReason = compiled.NfaDeterminizationReason;
                 if (updateSamples)
@@ -2546,6 +2586,7 @@
     {
         if (_currentNfa is null) return;
         _faMinDfa = _currentNfa.ToDfa(renameStates: true).Minimize();
+        _faDisplayRegex = ComputePreferredRegex(_faMinDfa, _currentNfa);
         _faSpecText = _nfaSpecText;
         _faAlphabetText = _nfaAlphabetText;
         _faSourceKind = _nfaSourceKind;
@@ -2591,6 +2632,7 @@
         _faSampleInputs = Array.Empty<string>();
         _faError = null;
         _faMinDfa = null;
+        _faDisplayRegex = null;
         _faTimeline = null;
         _lastValidFaScene = null;
         _faStepIndex = 0;
@@ -2606,6 +2648,7 @@
         _nfaSampleInputs = Array.Empty<string>();
         _nfaError = null;
         _currentNfa = null;
+        _nfaDisplayRegex = null;
         _nfaRequiredDeterminization = false;
         _nfaDeterminizationReason = null;
         _nfaSubsetMap = null;
@@ -2827,6 +2870,7 @@
     {
         if (_currentCfg is null || !_currentCfg.IsRegularGrammar()) return;
         _currentNfa = RegularGrammarConverter.RegularGrammarToNfa(_currentCfg);
+        _nfaDisplayRegex = null;
         _nfaRequiredDeterminization = false;
         _nfaDeterminizationReason = null;
         _nfaInput = _cfgInput;
