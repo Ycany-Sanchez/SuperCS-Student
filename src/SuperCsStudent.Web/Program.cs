@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using SuperCsStudent.Web.Components;
 using SuperCsStudent.Web.Services;
 
@@ -8,7 +9,16 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddScoped<AppStateService>();
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
 {
