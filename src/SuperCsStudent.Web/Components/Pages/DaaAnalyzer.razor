@@ -74,17 +74,18 @@
                                             value="@_selectedPresetKey"
                                             @onchange="OnPresetChanged">
                                         <option value="@AlgorithmPresets.Blank.Key">@AlgorithmPresets.Blank.Title</option>
-                                        @foreach (var category in AlgorithmPresets.OrderedCategories)
+                                        @foreach (var group in CuratedPresetGroups)
                                         {
-                                            var items = AlgorithmPresets.All
-                                                .Where(p => p.Category == category && p.Key != AlgorithmPresets.Blank.Key)
+                                            var items = group.Keys
+                                                .Select(k => AlgorithmPresets.TryGet(k, out var p) ? p : null)
+                                                .Where(p => p is not null)
                                                 .ToList();
                                             if (items.Count > 0)
                                             {
-                                                <optgroup label="@category">
+                                                <optgroup label="@group.Label">
                                                     @foreach (var p in items)
                                                     {
-                                                        <option value="@p.Key">@p.Title</option>
+                                                        <option value="@p!.Key">@p.Title</option>
                                                     }
                                                 </optgroup>
                                             }
@@ -757,6 +758,14 @@
 </div>
 
 @code {
+    private static readonly (string Label, string[] Keys)[] CuratedPresetGroups =
+    [
+        ("Sorting Algorithms", ["sort-bubble", "sort-selection", "sort-insertion", "sort-counting", "sort-merge", "sort-quick"]),
+        ("Recurrences", ["recur-hanoi", "recur-log", "recur-factorial"]),
+        ("Nested Loops", ["nested-square", "nested-3", "nested-log"]),
+        ("Core Loops", ["find-sum", "find-x-break", "log-base2"])
+    ];
+
     private sealed record QuickRecurrencePreset(string Key, string Label, int A, int B, int C, int K, int P, int BaseN);
 
     private static readonly QuickRecurrencePreset[] QuickRecurrences =
