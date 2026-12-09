@@ -1,5 +1,6 @@
 using SuperCsStudent.Structures.Config;
 using SuperCsStudent.Structures.Graphs;
+using SuperCsStudent.Structures.HashTables;
 using SuperCsStudent.Structures.Trees;
 
 namespace SuperCsStudent.Structures.Presets;
@@ -12,7 +13,8 @@ public enum StructureCategory
     Splay,
     TwoFour,
     RedBlack,
-    Graph
+    Graph,
+    HashTable
 }
 
 public sealed record BinaryTreePlacement(string? ParentLabel, string Label, bool IsLeft);
@@ -31,7 +33,10 @@ public sealed record StructurePreset(
     bool GraphIsWeighted = false,
     string? DefaultStartVertex = null,
     string? DefaultGraphAlgorithm = null,
-    GraphRuleset? RecommendedGraphRuleset = null);
+    GraphRuleset? RecommendedGraphRuleset = null,
+    int HashCapacity = 11,
+    HashProbingMode HashProbing = HashProbingMode.LinearProbing,
+    HashFunctionMode HashFunction = HashFunctionMode.SimpleMod);
 
 public static class StructurePresets
 {
@@ -233,7 +238,40 @@ public static class StructurePresets
             GraphIsWeighted: true,
             DefaultStartVertex: "A",
             DefaultGraphAlgorithm: "Dijkstra",
-            RecommendedGraphRuleset: GraphRuleset.CourseStandard)
+            RecommendedGraphRuleset: GraphRuleset.CourseStandard),
+
+        new(
+            Key: "hash-linear",
+            Title: "Hash Table — Linear Probing + DEFUNCT",
+            Subtitle: "Open addressing (h(k) + i) mod N with tombstone deletion",
+            Category: StructureCategory.HashTable,
+            Description: "Gianne818/DAA LinearProbe_HashTable: inserts colliding keys into a 11-slot table, deletes a key to leave a DEFUNCT tombstone, and searches past the tombstone.",
+            TreeScript: "insert 10, 22, 31, 4, 15, 28, 17, 88, 59; delete 22; search 88",
+            HashCapacity: 11,
+            HashProbing: HashProbingMode.LinearProbing,
+            HashFunction: HashFunctionMode.SimpleMod),
+
+        new(
+            Key: "hash-double",
+            Title: "Hash Table — Double Hashing",
+            Subtitle: "Secondary step h'(k) = q - (k mod q) avoids primary clustering",
+            Category: StructureCategory.HashTable,
+            Description: "Gianne818/DAA DoubleHashing_HashTable: resolves collisions via (h1(k) + i * h'(k)) mod 11 with MAD or modulo primary hashing.",
+            TreeScript: "insert 10, 22, 31, 4, 15, 28, 17; search 28; delete 15",
+            HashCapacity: 11,
+            HashProbing: HashProbingMode.DoubleHashing,
+            HashFunction: HashFunctionMode.SimpleMod),
+
+        new(
+            Key: "hash-chaining",
+            Title: "Hash Table — Separate Chaining",
+            Subtitle: "Linked-list bucket chains per slot",
+            Category: StructureCategory.HashTable,
+            Description: "Gianne818/DAA SeparateChaining: appends colliding keys into per-bucket linked lists and tracks bucket collisions.",
+            TreeScript: "insert 10, 21, 32, 4, 15, 26, 7, 18; search 32; delete 21",
+            HashCapacity: 11,
+            HashProbing: HashProbingMode.SeparateChaining,
+            HashFunction: HashFunctionMode.SimpleMod)
     ];
 
     public static IReadOnlyList<StructurePreset> All => AllPresets;

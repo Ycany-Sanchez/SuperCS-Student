@@ -5,6 +5,7 @@
 @using System.Text.Json
 @using SuperCsStudent.Structures.Config
 @using SuperCsStudent.Structures.Graphs
+@using SuperCsStudent.Structures.HashTables
 @using SuperCsStudent.Structures.Presets
 @using SuperCsStudent.Structures.Trees
 
@@ -250,6 +251,32 @@
                 @(_graphEditorOpen ? "Hide Edge Editor" : "Edit Edges")
             </button>
         }
+        else if (_category == StructureCategory.HashTable)
+        {
+            <select class="bp-input !h-8 text-xs" aria-label="Collision strategy" @bind="_hashProbingMode" @bind:after="RebuildHashTableFromScript">
+                <option value="@HashProbingMode.LinearProbing">Linear Probing</option>
+                <option value="@HashProbingMode.DoubleHashing">Double Hashing</option>
+                <option value="@HashProbingMode.SeparateChaining">Separate Chaining</option>
+            </select>
+            <select class="bp-input !h-8 text-xs" aria-label="Hash function" @bind="_hashFunctionMode" @bind:after="RebuildHashTableFromScript">
+                <option value="@HashFunctionMode.SimpleMod">h(k) = k mod N</option>
+                <option value="@HashFunctionMode.MadCompression">MAD ((59k+17) mod 509) mod N</option>
+            </select>
+            <label class="flex items-center gap-1 text-xs" style="color: var(--muted);">
+                <span>N</span>
+                <input type="number" min="3" max="29" class="bp-input !h-8 w-16 font-mono text-xs" @bind="_hashCapacity" @bind:after="RebuildHashTableFromScript" />
+            </label>
+            <span class="w-px h-5" style="background: var(--border);"></span>
+            <input type="number" class="bp-input !h-8 w-20 font-mono text-xs" placeholder="Key" @bind="_singleKey" />
+            <button type="button" class="bp-btn-primary !h-8 text-xs" @onclick="RunHashInsert">Insert</button>
+            <button type="button" class="bp-btn-secondary !h-8 text-xs" @onclick="RunHashDelete">Delete</button>
+            <button type="button" class="bp-btn-secondary !h-8 text-xs" @onclick="RunHashSearch">Search</button>
+            <input type="text" class="bp-input !h-8 flex-1 min-w-[180px] font-mono text-xs"
+                   placeholder="Script: insert 10, 22, 31; delete 22; search 31"
+                   @bind="_batchScript" />
+            <button type="button" class="bp-btn-primary !h-8 text-xs" @onclick="RebuildHashTableFromScript">Run</button>
+            <button type="button" class="bp-btn-ghost !h-8 text-xs" @onclick="ClearHashTable">Clear</button>
+        }
         else
         {
             <input type="number" class="bp-input !h-8 w-24 font-mono text-xs" placeholder="Key" @bind="_singleKey" />
@@ -306,6 +333,96 @@
                 </div>
             }
 
+            @if (_category == StructureCategory.HashTable)
+            {
+                var hs = ActiveHashStep?.State ?? _hashTable.BuildSnapshot("Ready");
+                <div class="flex-1 min-h-0 overflow-y-auto bp-well-grid p-4 flex flex-col gap-4">
+                    @* Telemetry & Probe Formula Strip *@
+                    <div class="bp-card p-3 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="bp-pill bp-pill-accent font-mono text-[11px]">@hs.HashFormulaText</span>
+                            @if (hs.ProbeSequence.Count > 0)
+                            {
+                                <span class="text-xs font-mono" style="color: var(--muted);">
+                                    Probes: <strong style="color: var(--text);">@string.Join(" → ", hs.ProbeSequence.Select(p => $"[{p}]"))</strong>
+                                </span>
+                            }
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 font-mono text-xs tnum">
+                            <span class="bp-pill bp-pill-neutral">n = @hs.Count / @hs.Capacity</span>
+                            <span class="bp-pill @(hs.LoadFactor >= 0.75 ? "bp-pill-warning" : "bp-pill-positive")">α = @hs.LoadFactor.ToString("0.00")</span>
+                            <span class="bp-pill @(hs.TotalCollisions > 0 ? "bp-pill-warning" : "bp-pill-neutral")">Collisions: @hs.TotalCollisions</span>
+                        </div>
+                    </div>
+
+                    @* Bucket Array / Linked-List Chains *@
+                    @if (hs.ProbingMode == HashProbingMode.SeparateChaining)
+                    {
+                        <div class="space-y-2">
+                            @foreach (var b in hs.Buckets)
+                            {
+                                var bStyle = HashBucketBorderStyle(b.Highlight);
+                                <div class="flex items-center gap-2.5 flex-wrap">
+                                    <div class="w-12 h-10 rounded-lg flex items-center justify-center font-mono text-xs font-bold tnum shrink-0"
+                                         style="background: var(--surface); border: 1.5px solid @bStyle.Border; color: @bStyle.Ink;">
+                                        [@b.Index]
+                                    </div>
+                                    <span class="font-mono text-xs" style="color: var(--faint);">→</span>
+                                    @if (b.Chain.Count == 0)
+                                    {
+                                        <span class="px-2.5 py-1.5 rounded-lg font-mono text-xs" style="background: var(--raised); color: var(--faint); border: 1px dashed var(--border);">∅</span>
+                                    }
+                                    else
+                                    {
+                                        @for (var ci = 0; ci < b.Chain.Count; ci++)
+                                        {
+                                            var isNodeActive = b.ActiveChainIndex == ci;
+                                            <div class="px-3 py-1.5 rounded-lg font-mono text-xs font-semibold tnum"
+                                                 style="@(isNodeActive ? $"background: {bStyle.Bg}; border: 1.5px solid {bStyle.Border}; color: {bStyle.Ink};" : "background: var(--surface); border: 1px solid var(--control); color: var(--text);")">
+                                                @b.Chain[ci]
+                                            </div>
+                                            @if (ci < b.Chain.Count - 1)
+                                            {
+                                                <span class="font-mono text-xs" style="color: var(--faint);">→</span>
+                                            }
+                                        }
+                                        <span class="font-mono text-xs" style="color: var(--faint);">→ ∅</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2.5">
+                            @foreach (var b in hs.Buckets)
+                            {
+                                var bStyle = HashBucketBorderStyle(b.Highlight);
+                                <div class="rounded-xl p-2.5 flex flex-col justify-between min-h-[80px] transition-colors"
+                                     style="background: @(b.Highlight == HashSlotHighlight.None ? "var(--surface)" : bStyle.Bg); border: 1.5px solid @(b.Highlight == HashSlotHighlight.None ? (b.Status == HashSlotStatus.Defunct ? "var(--warning)" : "var(--border)") : bStyle.Border);">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <span class="font-mono text-[11px] font-semibold tnum" style="color: var(--muted);">[@b.Index]</span>
+                                        @if (b.Status == HashSlotStatus.Defunct)
+                                        {
+                                            <span class="bp-pill bp-pill-warning !h-4 !px-1.5 text-[9.5px] font-mono">DEFUNCT</span>
+                                        }
+                                        else if (b.Highlight != HashSlotHighlight.None)
+                                        {
+                                            <span class="text-[10px] font-semibold uppercase" style="color: @bStyle.Ink;">@b.Highlight</span>
+                                        }
+                                    </div>
+                                    <div class="text-center font-mono text-base font-bold tnum py-1"
+                                         style="color: @(b.Status == HashSlotStatus.Occupied ? "var(--text)" : "var(--faint)");">
+                                        @(b.Status == HashSlotStatus.Occupied ? b.Key?.ToString() : b.Status == HashSlotStatus.Defunct ? "×" : "—")
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
             <div class="flex-1 min-h-0 min-w-0 grid @(_showRedBlackCompare ? "grid-cols-1 lg:grid-cols-2 gap-2.5" : "grid-cols-1")">
                 <div class="relative min-h-[200px] min-w-0 overflow-hidden">
                     <InteractiveSvgCanvas @ref="_mainCanvas"
@@ -398,6 +515,7 @@
                     </div>
                 }
             </div>
+            }
 
             @* Docked Unified Playback Bar *@
             <PlaybackBar CurrentStep="@_stepIndex"
@@ -418,7 +536,7 @@
                 {
                     <button type="button" class="bp-tab" data-active="@(_inspectorTab == "reps" ? "true" : "false")" @onclick='() => _inspectorTab = "reps"'>4 Representations</button>
                 }
-                else
+                else if (_category != StructureCategory.HashTable)
                 {
                     <button type="button" class="bp-tab" data-active="@(_inspectorTab == "traversals" ? "true" : "false")" @onclick='() => _inspectorTab = "traversals"'>Traversals</button>
                 }
@@ -560,12 +678,18 @@
                             @for (var i = 0; i < TotalSteps; i++)
                             {
                                 var idx = i;
-                                var stepTitle = _category == StructureCategory.Graph
-                                    ? _graphTimeline!.Steps[idx].Title
-                                    : _treeTimeline!.Steps[idx].Title;
-                                var opCode = _category == StructureCategory.Graph
-                                    ? _graphTimeline!.Steps[idx].OperationCode
-                                    : _treeTimeline!.Steps[idx].OperationCode;
+                                var stepTitle = _category switch
+                                {
+                                    StructureCategory.Graph => _graphTimeline!.Steps[idx].Title,
+                                    StructureCategory.HashTable => _hashTimeline!.Steps[idx].Title,
+                                    _ => _treeTimeline!.Steps[idx].Title
+                                };
+                                var opCode = _category switch
+                                {
+                                    StructureCategory.Graph => _graphTimeline!.Steps[idx].OperationCode,
+                                    StructureCategory.HashTable => _hashTimeline!.Steps[idx].OperationCode,
+                                    _ => _treeTimeline!.Steps[idx].OperationCode
+                                };
                                 var selected = idx == _stepIndex;
 
                                 <button type="button"
@@ -712,7 +836,8 @@
         (StructureCategory.Splay, "Splay"),
         (StructureCategory.TwoFour, "(2,4)"),
         (StructureCategory.RedBlack, "Red-Black"),
-        (StructureCategory.Graph, "Graphs")
+        (StructureCategory.Graph, "Graphs"),
+        (StructureCategory.HashTable, "Hash Table")
     ];
 
     private StructureCategory _category = StructureCategory.Splay;
@@ -750,16 +875,25 @@
     private TwoFourTreeTracer _twoFour = new();
     private RedBlackTreeTracer _rb = new();
     private GraphModel _graph = new();
+    private HashTableTracer _hashTable = new(11, HashProbingMode.LinearProbing, HashFunctionMode.SimpleMod);
+    private HashProbingMode _hashProbingMode = HashProbingMode.LinearProbing;
+    private HashFunctionMode _hashFunctionMode = HashFunctionMode.SimpleMod;
+    private int _hashCapacity = 11;
 
     private TraceTimeline<TreeStepState>? _treeTimeline;
     private TraceTimeline<GraphStepState>? _graphTimeline;
+    private TraceTimeline<HashTableStepState>? _hashTimeline;
 
-    private int TotalSteps => _category == StructureCategory.Graph
-        ? (_graphTimeline?.Count ?? 0)
-        : (_treeTimeline?.Count ?? 0);
+    private int TotalSteps => _category switch
+    {
+        StructureCategory.Graph => _graphTimeline?.Count ?? 0,
+        StructureCategory.HashTable => _hashTimeline?.Count ?? 0,
+        _ => _treeTimeline?.Count ?? 0
+    };
 
-    private TraceStep<TreeStepState>? ActiveTreeStep => _category != StructureCategory.Graph ? _treeTimeline?.StepAt(_stepIndex) : null;
+    private TraceStep<TreeStepState>? ActiveTreeStep => _category is not (StructureCategory.Graph or StructureCategory.HashTable) ? _treeTimeline?.StepAt(_stepIndex) : null;
     private TraceStep<GraphStepState>? ActiveGraphStep => _category == StructureCategory.Graph ? _graphTimeline?.StepAt(_stepIndex) : null;
+    private TraceStep<HashTableStepState>? ActiveHashStep => _category == StructureCategory.HashTable ? _hashTimeline?.StepAt(_stepIndex) : null;
 
     private DiagramScene? ActiveScene => _category == StructureCategory.Graph
         ? ActiveGraphStep?.State.Scene
@@ -815,23 +949,60 @@
 
     private string _codeViewMode = "pseudocode";
 
-    private string? ActiveStepTitle => _category == StructureCategory.Graph ? ActiveGraphStep?.Title : ActiveTreeStep?.Title;
-    private string? ActiveStepExplanation => _category == StructureCategory.Graph ? ActiveGraphStep?.Explanation : ActiveTreeStep?.Explanation;
-    private string? ActiveOperationCode => _category == StructureCategory.Graph ? ActiveGraphStep?.OperationCode : ActiveTreeStep?.OperationCode;
-    private int? ActivePseudocodeLine => _category == StructureCategory.Graph ? ActiveGraphStep?.ActivePseudocodeLine : ActiveTreeStep?.ActivePseudocodeLine;
-    private int? ActiveSourceCodeLine => _category == StructureCategory.Graph ? ActiveGraphStep?.ActiveSourceCodeLine : ActiveTreeStep?.ActiveSourceCodeLine;
-    private IReadOnlyList<string> ActivePseudocode => _category == StructureCategory.Graph
-        ? (_graphTimeline?.PseudocodeLines ?? Array.Empty<string>())
-        : (_treeTimeline?.PseudocodeLines ?? Array.Empty<string>());
-    private IReadOnlyList<string> ActiveSourceCode => _category == StructureCategory.Graph
-        ? (_graphTimeline?.SourceCodeLines ?? Array.Empty<string>())
-        : (_treeTimeline?.SourceCodeLines ?? Array.Empty<string>());
-    private string ActiveSourceLanguage => _category == StructureCategory.Graph
-        ? (_graphTimeline?.SourceLanguage ?? "C++")
-        : (_treeTimeline?.SourceLanguage ?? "C++");
-    private IReadOnlyList<string> ActiveOperationLog => _category == StructureCategory.Graph
-        ? (_graphTimeline?.OperationLog ?? Array.Empty<string>())
-        : (_treeTimeline?.OperationLog ?? Array.Empty<string>());
+    private string? ActiveStepTitle => _category switch
+    {
+        StructureCategory.Graph => ActiveGraphStep?.Title,
+        StructureCategory.HashTable => ActiveHashStep?.Title,
+        _ => ActiveTreeStep?.Title
+    };
+    private string? ActiveStepExplanation => _category switch
+    {
+        StructureCategory.Graph => ActiveGraphStep?.Explanation,
+        StructureCategory.HashTable => ActiveHashStep?.Explanation,
+        _ => ActiveTreeStep?.Explanation
+    };
+    private string? ActiveOperationCode => _category switch
+    {
+        StructureCategory.Graph => ActiveGraphStep?.OperationCode,
+        StructureCategory.HashTable => ActiveHashStep?.OperationCode,
+        _ => ActiveTreeStep?.OperationCode
+    };
+    private int? ActivePseudocodeLine => _category switch
+    {
+        StructureCategory.Graph => ActiveGraphStep?.ActivePseudocodeLine,
+        StructureCategory.HashTable => ActiveHashStep?.ActivePseudocodeLine,
+        _ => ActiveTreeStep?.ActivePseudocodeLine
+    };
+    private int? ActiveSourceCodeLine => _category switch
+    {
+        StructureCategory.Graph => ActiveGraphStep?.ActiveSourceCodeLine,
+        StructureCategory.HashTable => ActiveHashStep?.ActiveSourceCodeLine,
+        _ => ActiveTreeStep?.ActiveSourceCodeLine
+    };
+    private IReadOnlyList<string> ActivePseudocode => _category switch
+    {
+        StructureCategory.Graph => _graphTimeline?.PseudocodeLines ?? Array.Empty<string>(),
+        StructureCategory.HashTable => _hashTimeline?.PseudocodeLines ?? Array.Empty<string>(),
+        _ => _treeTimeline?.PseudocodeLines ?? Array.Empty<string>()
+    };
+    private IReadOnlyList<string> ActiveSourceCode => _category switch
+    {
+        StructureCategory.Graph => _graphTimeline?.SourceCodeLines ?? Array.Empty<string>(),
+        StructureCategory.HashTable => _hashTimeline?.SourceCodeLines ?? Array.Empty<string>(),
+        _ => _treeTimeline?.SourceCodeLines ?? Array.Empty<string>()
+    };
+    private string ActiveSourceLanguage => _category switch
+    {
+        StructureCategory.Graph => _graphTimeline?.SourceLanguage ?? "C++",
+        StructureCategory.HashTable => _hashTimeline?.SourceLanguage ?? "C++",
+        _ => _treeTimeline?.SourceLanguage ?? "C++"
+    };
+    private IReadOnlyList<string> ActiveOperationLog => _category switch
+    {
+        StructureCategory.Graph => _graphTimeline?.OperationLog ?? Array.Empty<string>(),
+        StructureCategory.HashTable => _hashTimeline?.OperationLog ?? Array.Empty<string>(),
+        _ => _treeTimeline?.OperationLog ?? Array.Empty<string>()
+    };
 
     private readonly List<StructureUndoSnapshot> _undoHistory = new();
     private readonly List<(string Op, string Parent, string Label)> _btOpHistory = new();
@@ -1036,6 +1207,16 @@
                 _graph = StructurePresets.BuildGraphFromPreset(preset);
                 RunGraphAlgorithm();
             }
+            else if (preset.Category == StructureCategory.HashTable)
+            {
+                _activeTraversalMode = null;
+                _traverseMenuOpen = false;
+                _hashCapacity = preset.HashCapacity;
+                _hashProbingMode = preset.HashProbing;
+                _hashFunctionMode = preset.HashFunction;
+                _batchScript = preset.TreeScript ?? "";
+                RebuildHashTableFromScript();
+            }
             else
             {
                 _activeTraversalMode = null;
@@ -1073,6 +1254,48 @@
             LoadPreset(defaultPreset.Key);
         }
     }
+
+    private void RebuildHashTableFromScript()
+    {
+        _hashCapacity = System.Math.Clamp(_hashCapacity, 3, 29);
+        _hashTable = new HashTableTracer(_hashCapacity, _hashProbingMode, _hashFunctionMode);
+        _hashTimeline = _hashTable.RunScript(_batchScript);
+        _stepIndex = System.Math.Max(0, _hashTimeline.Count - 1);
+    }
+
+    private void RunHashInsert()
+    {
+        _hashTimeline = _hashTable.Insert(_singleKey);
+        _stepIndex = System.Math.Max(0, _hashTimeline.Count - 1);
+    }
+
+    private void RunHashDelete()
+    {
+        _hashTimeline = _hashTable.Delete(_singleKey);
+        _stepIndex = System.Math.Max(0, _hashTimeline.Count - 1);
+    }
+
+    private void RunHashSearch()
+    {
+        _hashTimeline = _hashTable.Search(_singleKey);
+        _stepIndex = System.Math.Max(0, _hashTimeline.Count - 1);
+    }
+
+    private void ClearHashTable()
+    {
+        _hashTable.Clear();
+        _hashTimeline = _hashTable.RunScript("clear");
+        _stepIndex = 0;
+    }
+
+    private static (string Bg, string Border, string Ink) HashBucketBorderStyle(HashSlotHighlight hl) => hl switch
+    {
+        HashSlotHighlight.Inserted or HashSlotHighlight.Found => ("var(--pill-positive-bg)", "var(--positive)", "var(--pill-positive-ink)"),
+        HashSlotHighlight.Collision => ("var(--pill-warning-bg)", "var(--warning)", "var(--pill-warning-ink)"),
+        HashSlotHighlight.Deleted => ("var(--pill-negative-bg)", "var(--negative)", "var(--pill-negative-ink)"),
+        HashSlotHighlight.Probing => ("var(--accent-soft)", "var(--accent)", "var(--accent)"),
+        _ => ("var(--surface)", "var(--border)", "var(--text)")
+    };
 
     private void SetRedBlackCompareView(RedBlackCompareView next)
     {
