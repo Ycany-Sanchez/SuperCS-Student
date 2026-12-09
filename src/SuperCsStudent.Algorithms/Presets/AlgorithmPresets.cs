@@ -43,6 +43,7 @@ public static class AlgorithmPresets
         "Conditional Loops",
         "Modified Bounds",
         "Nested Loops",
+        "Sorting Algorithms",
         "Recurrences"
     };
 
@@ -434,7 +435,211 @@ public static class AlgorithmPresets
                             },
                             "rld_if")
                     }),
-                spec: new RecurrenceSpec(1, 1, 1, DivideByB: 2, SubtractC: null, NonRecursiveWorkLatex: "n", WorkPolyDegreeK: 1))
+                spec: new RecurrenceSpec(1, 1, 1, DivideByB: 2, SubtractC: null, NonRecursiveWorkLatex: "n", WorkPolyDegreeK: 1)),
+
+            // --- Sorting Algorithms & Tower of Hanoi (Gianne818/DAA/tree/main/src) ---
+            BuildIterative(
+                key: "sort-bubble",
+                title: "Bubble Sort",
+                category: "Sorting Algorithms",
+                description: "Gianne818/DAA BasicSortingAlgorithms: nested adjacent-swap passes (i = 0..n-2, j = 0..n-2-i) -> Θ(n^2).",
+                ast: new AlgorithmFunction(
+                    "bubbleSort",
+                    new[] { "arr[]", "n" },
+                    new AlgorithmStatement[]
+                    {
+                        new DeclareStatement(new[] { "i", "j", "temp" }, "bs_decl"),
+                        new ForStatement("i", "1", "<=", "n", "++", "1", new AlgorithmStatement[]
+                        {
+                            new ForStatement("j", "1", "<=", "n - i", "++", "1", new AlgorithmStatement[]
+                            {
+                                new IfStatement(
+                                    new BinaryExpr(">", new ArrayAccessExpr("arr", "j"), new ArrayAccessExpr("arr", "j + 1")),
+                                    new AlgorithmStatement[]
+                                    {
+                                        new AssignStatement("temp", "=", new ArrayAccessExpr("arr", "j"), "bs_swap1"),
+                                        new AssignStatement("arr[j]", "=", new ArrayAccessExpr("arr", "j + 1"), "bs_swap2"),
+                                        new AssignStatement("arr[j + 1]", "=", new VariableExpr("temp"), "bs_swap3")
+                                    },
+                                    Array.Empty<AlgorithmStatement>(),
+                                    "bs_if")
+                            }, "bs_for_j")
+                        }, "bs_for_i"),
+                        new ReturnStatement(new VariableExpr("arr"), "bs_ret")
+                    })),
+
+            BuildIterative(
+                key: "sort-selection",
+                title: "Selection Sort",
+                category: "Sorting Algorithms",
+                description: "Gianne818/DAA BasicSortingAlgorithms: scans unsorted suffix (j = i+1..n) for minimum and swaps into place -> Θ(n^2).",
+                ast: new AlgorithmFunction(
+                    "selectionSort",
+                    new[] { "arr[]", "n" },
+                    new AlgorithmStatement[]
+                    {
+                        new DeclareStatement(new[] { "i", "j", "minIdx", "temp" }, "ss_decl"),
+                        new ForStatement("i", "1", "<=", "n - 1", "++", "1", new AlgorithmStatement[]
+                        {
+                            new AssignStatement("minIdx", "=", new VariableExpr("i"), "ss_min"),
+                            new ForStatement("j", "i + 1", "<=", "n", "++", "1", new AlgorithmStatement[]
+                            {
+                                new IfStatement(
+                                    new BinaryExpr("<", new ArrayAccessExpr("arr", "j"), new ArrayAccessExpr("arr", "minIdx")),
+                                    new AlgorithmStatement[]
+                                    {
+                                        new AssignStatement("minIdx", "=", new VariableExpr("j"), "ss_upd")
+                                    },
+                                    Array.Empty<AlgorithmStatement>(),
+                                    "ss_if")
+                            }, "ss_for_j"),
+                            new AssignStatement("temp", "=", new ArrayAccessExpr("arr", "i"), "ss_sw1"),
+                            new AssignStatement("arr[i]", "=", new ArrayAccessExpr("arr", "minIdx"), "ss_sw2"),
+                            new AssignStatement("arr[minIdx]", "=", new VariableExpr("temp"), "ss_sw3")
+                        }, "ss_for_i"),
+                        new ReturnStatement(new VariableExpr("arr"), "ss_ret")
+                    })),
+
+            BuildIterative(
+                key: "sort-insertion",
+                title: "Insertion Sort",
+                category: "Sorting Algorithms",
+                description: "Gianne818/DAA BasicSortingAlgorithms: inserts arr[i] into sorted prefix with early exit -> Best Θ(n), Worst Θ(n^2).",
+                ast: new AlgorithmFunction(
+                    "insertionSort",
+                    new[] { "arr[]", "n" },
+                    new AlgorithmStatement[]
+                    {
+                        new DeclareStatement(new[] { "i", "j", "current" }, "is_decl"),
+                        new ForStatement("i", "2", "<=", "n", "++", "1", new AlgorithmStatement[]
+                        {
+                            new AssignStatement("current", "=", new ArrayAccessExpr("arr", "i"), "is_cur"),
+                            new ForStatement("j", "1", "<=", "i - 1", "++", "1", new AlgorithmStatement[]
+                            {
+                                new IfStatement(
+                                    new BinaryExpr("<", new VariableExpr("current"), new ArrayAccessExpr("arr", "j")),
+                                    new AlgorithmStatement[]
+                                    {
+                                        new AssignStatement("arr[j + 1]", "=", new ArrayAccessExpr("arr", "j"), "is_shift")
+                                    },
+                                    new AlgorithmStatement[]
+                                    {
+                                        new BreakStatement("is_break")
+                                    },
+                                    "is_if")
+                            }, "is_for_j"),
+                            new AssignStatement("arr[j + 1]", "=", new VariableExpr("current"), "is_place")
+                        }, "is_for_i"),
+                        new ReturnStatement(new VariableExpr("arr"), "is_ret")
+                    })),
+
+            BuildIterative(
+                key: "sort-counting",
+                title: "Counting Sort",
+                category: "Sorting Algorithms",
+                description: "Gianne818/DAA Midterms_March19/CountingSort: findMax/findMin, frequency tally, cumulative prefix sums, and stable placement -> Θ(n + k) (linear passes when k = O(n)).",
+                ast: new AlgorithmFunction(
+                    "countingSort",
+                    new[] { "arr[]", "n" },
+                    new AlgorithmStatement[]
+                    {
+                        new DeclareStatement(new[] { "i", "maxVal", "minVal" }, "cs_decl"),
+                        new AssignStatement("maxVal", "=", new ArrayAccessExpr("arr", "0"), "cs_max0"),
+                        new AssignStatement("minVal", "=", new ArrayAccessExpr("arr", "0"), "cs_min0"),
+                        new ForStatement("i", "1", "<=", "n", "++", "1", new AlgorithmStatement[]
+                        {
+                            new IfStatement(
+                                new BinaryExpr(">", new ArrayAccessExpr("arr", "i"), new VariableExpr("maxVal")),
+                                new AlgorithmStatement[] { new AssignStatement("maxVal", "=", new ArrayAccessExpr("arr", "i"), "cs_updmax") },
+                                Array.Empty<AlgorithmStatement>(),
+                                "cs_ifmax")
+                        }, "cs_for_minmax"),
+                        new ForStatement("i", "1", "<=", "n", "++", "1", new AlgorithmStatement[]
+                        {
+                            new AssignStatement("count[i]", "+=", new LiteralExpr("1"), "cs_freq")
+                        }, "cs_for_freq"),
+                        new ForStatement("i", "2", "<=", "n", "++", "1", new AlgorithmStatement[]
+                        {
+                            new AssignStatement("count[i]", "+=", new ArrayAccessExpr("count", "i - 1"), "cs_prefix")
+                        }, "cs_for_prefix"),
+                        new ForStatement("i", "1", "<=", "n", "++", "1", new AlgorithmStatement[]
+                        {
+                            new AssignStatement("result[i]", "=", new ArrayAccessExpr("arr", "i"), "cs_place")
+                        }, "cs_for_place"),
+                        new ReturnStatement(new VariableExpr("result"), "cs_ret")
+                    })),
+
+            BuildRecursive(
+                key: "sort-merge",
+                title: "Merge Sort",
+                category: "Sorting Algorithms",
+                description: "Gianne818/DAA MergeSort: splits array in half, recursively sorts both halves, and merges in linear time: T(n) = 2T(n/2) + n = Θ(n log n).",
+                ast: new AlgorithmFunction(
+                    "mergeSort",
+                    new[] { "arr[]", "n" },
+                    new AlgorithmStatement[]
+                    {
+                        new IfStatement(
+                            new BinaryExpr("<=", new VariableExpr("n"), new LiteralExpr("1")),
+                            new AlgorithmStatement[] { new ReturnStatement(new VariableExpr("arr"), "ms_base") },
+                            new AlgorithmStatement[]
+                            {
+                                new RecursiveCallStatement(2, "n/2", "ms_rec"),
+                                new ForStatement("i", "1", "<=", "n", "++", "1", new AlgorithmStatement[]
+                                {
+                                    new AssignStatement("temp[i]", "=", new ArrayAccessExpr("arr", "i"), "ms_merge")
+                                }, "ms_for")
+                            },
+                            "ms_if")
+                    }),
+                spec: new RecurrenceSpec(1, 1, 2, DivideByB: 2, SubtractC: null, NonRecursiveWorkLatex: "n", WorkPolyDegreeK: 1)),
+
+            BuildRecursive(
+                key: "sort-quick",
+                title: "Quick Sort (Balanced Partition)",
+                category: "Sorting Algorithms",
+                description: "Gianne818/DAA QuickSort: partitions around pivot in Θ(n) and recurses on two subarrays: T(n) = 2T(n/2) + n = Θ(n log n) average (Θ(n^2) worst).",
+                ast: new AlgorithmFunction(
+                    "quickSort",
+                    new[] { "arr[]", "n" },
+                    new AlgorithmStatement[]
+                    {
+                        new IfStatement(
+                            new BinaryExpr("<=", new VariableExpr("n"), new LiteralExpr("1")),
+                            new AlgorithmStatement[] { new ReturnStatement(new VariableExpr("arr"), "qs_base") },
+                            new AlgorithmStatement[]
+                            {
+                                new ForStatement("i", "1", "<=", "n", "++", "1", new AlgorithmStatement[]
+                                {
+                                    new AssignStatement("pivotIdx", "+=", new LiteralExpr("1"), "qs_part")
+                                }, "qs_for"),
+                                new RecursiveCallStatement(2, "n/2", "qs_rec")
+                            },
+                            "qs_if")
+                    }),
+                spec: new RecurrenceSpec(1, 1, 2, DivideByB: 2, SubtractC: null, NonRecursiveWorkLatex: "n", WorkPolyDegreeK: 1)),
+
+            BuildRecursive(
+                key: "recur-hanoi",
+                title: "Tower of Hanoi",
+                category: "Recurrences",
+                description: "Gianne818/DAA Midterms_March19/TowerOfHanoi: moves n-1 disks twice plus 1 disk move: T(n) = 2T(n - 1) + 1 = Θ(2^n).",
+                ast: new AlgorithmFunction(
+                    "hanoi",
+                    new[] { "n" },
+                    new AlgorithmStatement[]
+                    {
+                        new IfStatement(
+                            new BinaryExpr("==", new VariableExpr("n"), new LiteralExpr("1")),
+                            new AlgorithmStatement[] { new ReturnStatement(new LiteralExpr("1"), "hanoi_base") },
+                            new AlgorithmStatement[]
+                            {
+                                new AssignStatement("moves", "+=", new LiteralExpr("1"), "hanoi_move"),
+                                new RecursiveCallStatement(2, "n-1", "hanoi_rec")
+                            },
+                            "hanoi_if")
+                    }),
+                spec: new RecurrenceSpec(1, 1, 2, DivideByB: null, SubtractC: 1, NonRecursiveWorkLatex: "1", WorkPolyDegreeK: 0))
         };
     }
 

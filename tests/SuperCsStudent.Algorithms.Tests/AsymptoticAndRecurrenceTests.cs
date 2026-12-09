@@ -151,10 +151,12 @@ public sealed class AsymptoticAndRecurrenceTests
             "two-loops", "step-2", "step-3", "log-base10", "bound-plus10", "bound-times5",
             "bound-nsq", "nested-square", "nested-dependent", "nested-step4", "nested-log",
             "nested-start3", "nested-start4", "recur-factorial", "recur-n2", "recur-n3",
-            "recur-log", "recur-linear-div2"
+            "recur-log", "recur-linear-div2",
+            "sort-bubble", "sort-selection", "sort-insertion", "sort-counting",
+            "sort-merge", "sort-quick", "recur-hanoi"
         ];
 
-        Assert.Equal(24, AlgorithmPresets.All.Count);
+        Assert.Equal(31, AlgorithmPresets.All.Count);
 
         foreach (var key in requiredKeys)
         {
@@ -186,7 +188,7 @@ public sealed class AsymptoticAndRecurrenceTests
     [Fact]
     public void BlankPreset_ResolvesCleanly_Preserves24Presets_AndAnalyzesAsConstantZero()
     {
-        Assert.Equal(24, AlgorithmPresets.All.Count);
+        Assert.Equal(31, AlgorithmPresets.All.Count);
         Assert.DoesNotContain(AlgorithmPresets.All, p => string.Equals(p.Key, "blank-custom", StringComparison.OrdinalIgnoreCase));
 
         var blank = AlgorithmPresets.Blank;
@@ -230,5 +232,23 @@ public sealed class AsymptoticAndRecurrenceTests
             else
                 Assert.True(tv >= c * gv - 1e-6, $"Big-Omega failed at n={n}: T({n})={tv} < {c}*{gv}");
         }
+    }
+
+    [Theory]
+    [InlineData("sort-bubble", "O(n^2)")]
+    [InlineData("sort-selection", "O(n^2)")]
+    [InlineData("sort-insertion", "O(n^2)")]
+    [InlineData("sort-counting", "O(n)")]
+    [InlineData("sort-merge", "O(n log n)")]
+    [InlineData("sort-quick", "O(n log n)")]
+    [InlineData("recur-hanoi", "O(2^n)")]
+    public void SortingAndHanoiPresets_AnalyzeToExpectedWorstCaseClass(string key, string expectedBigO)
+    {
+        var preset = AlgorithmPresets.Get(key);
+        Assert.False(string.IsNullOrWhiteSpace(preset.BlocklyStateJson));
+
+        var result = IterativeAnalyzer.Analyze(preset.Ast, SuperCsStudent.Algorithms.Config.CostRulesProfile.StandardUnitCost);
+        var actualBigO = preset.IsRecursive ? result.Recurrence!.BigO : result.Asymptotic.BigO;
+        Assert.Equal(expectedBigO, actualBigO);
     }
 }
