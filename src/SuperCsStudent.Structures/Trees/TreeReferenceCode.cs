@@ -18,15 +18,12 @@ public enum TreeReferenceOp
 }
 
 /// <summary>
-/// Course C++ reference implementations adapted from Gianne818/DAA/tree/main/src
-/// for AVL (AVL_Tree_April15/item3_insertAndDelete/bst.hpp),
-/// (2,4) Tree (24Tree_April23/btree24.hpp), and
-/// Red-Black Tree (RBT_remove_study_May20/tree.hpp),
+/// C++ reference implementations for AVL, (2,4) Tree, and Red-Black Tree
 /// with synchronized line mapping from TraceStep operation codes / pseudocode lines.
 /// </summary>
 public static class TreeReferenceCode
 {
-    // --- AVL Tree (Gianne818/DAA: src/AVL_Tree_April15/item3_insertAndDelete/bst.hpp) ---
+    // --- AVL Tree ---
     public static readonly IReadOnlyList<string> AvlInsertCpp =
     [
         "node* insert(int num) {",                                        // 0
@@ -80,7 +77,7 @@ public static class TreeReferenceCode
         "}"                                                               // 5
     ];
 
-    // --- (2,4) Tree (Gianne818/DAA: src/24Tree_April23/btree24.hpp) ---
+    // --- (2,4) Tree ---
     public static readonly IReadOnlyList<string> TwoFourInsertCpp =
     [
         "bool insert(int num) {",                                         // 0
@@ -122,7 +119,7 @@ public static class TreeReferenceCode
         "}"                                                               // 14
     ];
 
-    // --- Red-Black Tree (Gianne818/DAA: src/RBT_remove_study_May20/tree.hpp) ---
+    // --- Red-Black Tree ---
     public static readonly IReadOnlyList<string> RedBlackInsertCpp =
     [
         "bool insert(int num) {",                                         // 0

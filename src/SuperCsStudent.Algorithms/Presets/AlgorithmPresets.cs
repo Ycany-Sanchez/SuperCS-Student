@@ -437,12 +437,12 @@ public static class AlgorithmPresets
                     }),
                 spec: new RecurrenceSpec(1, 1, 1, DivideByB: 2, SubtractC: null, NonRecursiveWorkLatex: "n", WorkPolyDegreeK: 1)),
 
-            // --- Sorting Algorithms & Tower of Hanoi (Gianne818/DAA/tree/main/src) ---
+            // --- Sorting Algorithms & Tower of Hanoi ---
             BuildIterative(
                 key: "sort-bubble",
                 title: "Bubble Sort",
                 category: "Sorting Algorithms",
-                description: "Gianne818/DAA BasicSortingAlgorithms: nested adjacent-swap passes (i = 0..n-2, j = 0..n-2-i) -> Θ(n^2).",
+                description: "Nested adjacent-swap passes (i = 0..n-2, j = 0..n-2-i) -> Θ(n^2).",
                 ast: new AlgorithmFunction(
                     "bubbleSort",
                     new[] { "arr[]", "n" },
@@ -472,7 +472,7 @@ public static class AlgorithmPresets
                 key: "sort-selection",
                 title: "Selection Sort",
                 category: "Sorting Algorithms",
-                description: "Gianne818/DAA BasicSortingAlgorithms: scans unsorted suffix (j = i+1..n) for minimum and swaps into place -> Θ(n^2).",
+                description: "Scans unsorted suffix (j = i+1..n) for minimum and swaps into place -> Θ(n^2).",
                 ast: new AlgorithmFunction(
                     "selectionSort",
                     new[] { "arr[]", "n" },
@@ -504,7 +504,7 @@ public static class AlgorithmPresets
                 key: "sort-insertion",
                 title: "Insertion Sort",
                 category: "Sorting Algorithms",
-                description: "Gianne818/DAA BasicSortingAlgorithms: inserts arr[i] into sorted prefix with early exit -> Best Θ(n), Worst Θ(n^2).",
+                description: "Inserts arr[i] into sorted prefix with early exit -> Best Θ(n), Worst Θ(n^2).",
                 ast: new AlgorithmFunction(
                     "insertionSort",
                     new[] { "arr[]", "n" },
@@ -537,7 +537,7 @@ public static class AlgorithmPresets
                 key: "sort-counting",
                 title: "Counting Sort",
                 category: "Sorting Algorithms",
-                description: "Gianne818/DAA Midterms_March19/CountingSort: findMax/findMin, frequency tally, cumulative prefix sums, and stable placement -> Θ(n + k) (linear passes when k = O(n)).",
+                description: "Computes findMax/findMin, frequency tally, cumulative prefix sums, and stable placement -> Θ(n + k) (linear passes when k = O(n)).",
                 ast: new AlgorithmFunction(
                     "countingSort",
                     new[] { "arr[]", "n" },
@@ -573,7 +573,7 @@ public static class AlgorithmPresets
                 key: "sort-merge",
                 title: "Merge Sort",
                 category: "Sorting Algorithms",
-                description: "Gianne818/DAA MergeSort: splits array in half, recursively sorts both halves, and merges in linear time: T(n) = 2T(n/2) + n = Θ(n log n).",
+                description: "Splits array in half, recursively sorts both halves, and merges in linear time: T(n) = 2T(n/2) + n = Θ(n log n).",
                 ast: new AlgorithmFunction(
                     "mergeSort",
                     new[] { "arr[]", "n" },
@@ -598,7 +598,7 @@ public static class AlgorithmPresets
                 key: "sort-quick",
                 title: "Quick Sort (Balanced Partition)",
                 category: "Sorting Algorithms",
-                description: "Gianne818/DAA QuickSort: partitions around pivot in Θ(n) and recurses on two subarrays: T(n) = 2T(n/2) + n = Θ(n log n) average (Θ(n^2) worst).",
+                description: "Partitions around pivot in Θ(n) and recurses on two subarrays: T(n) = 2T(n/2) + n = Θ(n log n) average (Θ(n^2) worst).",
                 ast: new AlgorithmFunction(
                     "quickSort",
                     new[] { "arr[]", "n" },
@@ -738,7 +738,7 @@ public static class AlgorithmPresets
                 key: "recur-hanoi",
                 title: "Tower of Hanoi",
                 category: "Recurrences",
-                description: "Gianne818/DAA Midterms_March19/TowerOfHanoi: moves n-1 disks twice plus 1 disk move: T(n) = 2T(n - 1) + 1 = Θ(2^n).",
+                description: "Moves n-1 disks twice plus 1 disk move: T(n) = 2T(n - 1) + 1 = Θ(2^n).",
                 ast: new AlgorithmFunction(
                     "hanoi",
                     new[] { "n" },

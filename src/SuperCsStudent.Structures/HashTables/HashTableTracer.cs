@@ -4,11 +4,10 @@ using SuperCsStudent.Structures.Trees;
 namespace SuperCsStudent.Structures.HashTables;
 
 /// <summary>
-/// Step-by-step Hash Table / HashMap tracer implementing the three collision-resolution strategies
-/// from Gianne818/DAA/tree/main/src:
-/// - Linear Probing with DEFUNCT tombstones (LinearProbe_HashTable_Marh9/hashtable.hpp)
-/// - Double Hashing h(k) + i * h'(k) (DoubleHashing_HashTable_March9_doubleHashing/hashtable.hpp)
-/// - Separate Chaining linked-list buckets (HashTablePrac_March11/SeparateChaining/int_hashtable_sepchain.hpp)
+/// Step-by-step Hash Table / HashMap tracer implementing three collision-resolution strategies:
+/// - Linear Probing with DEFUNCT tombstones
+/// - Double Hashing h(k) + i * h'(k)
+/// - Separate Chaining linked-list buckets
 /// </summary>
 public sealed class HashTableTracer
 {
@@ -22,7 +21,7 @@ public sealed class HashTableTracer
     private int _count;
     private int _totalCollisions;
 
-    // MAD parameters from Gianne818/DAA: a = 59, b = 17, p = 509
+    // MAD compression parameters: a = 59, b = 17, p = 509
     private const int MadA = 59;
     private const int MadB = 17;
     private const int MadP = 509;
@@ -482,7 +481,7 @@ public sealed class HashTableTracer
 
     private static readonly IReadOnlyList<string> LinearProbeCpp =
     [
-        "// Gianne818/DAA: LinearProbe_HashTable_Marh9/hashtable.hpp",
+        "// Linear Probing Hash Table",
         "int insert(int key) {",
         "    if (count >= N) throw runtime_error(\"Overflow\");",
         "    int h = hashFunction(key);",
@@ -514,7 +513,7 @@ public sealed class HashTableTracer
 
     private static readonly IReadOnlyList<string> DoubleHashCpp =
     [
-        "// Gianne818/DAA: DoubleHashing_HashTable_March9/hashtable.hpp",
+        "// Double Hashing Hash Table",
         "void insert(int key) {",
         "    if (n >= capacity) throw runtime_error(\"Overflow\");",
         "    int h = primaryHash(key), step = secondaryHash(key);",
@@ -545,7 +544,7 @@ public sealed class HashTableTracer
 
     private static readonly IReadOnlyList<string> SepChainCpp =
     [
-        "// Gianne818/DAA: SeparateChaining/int_hashtable_sepchain.hpp",
+        "// Separate Chaining Hash Table",
         "int insert(int key) {",
         "    int idx = hashFunction(key);",
         "    if (table[idx].get(key) != -1) return -1;",
