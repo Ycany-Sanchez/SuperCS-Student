@@ -178,10 +178,13 @@
 
                                 @if (_analysis is not null)
                                 {
+                                    var dispBigO = _analysis.Recurrence?.BigO ?? _analysis.Asymptotic.BigO;
+                                    var dispTheta = _analysis.Recurrence?.BigTheta ?? (_analysis.Asymptotic.IsTight ? _analysis.Asymptotic.BigTheta : "Θ: Not tight");
+                                    var dispTight = _analysis.Recurrence is not null || _analysis.Asymptotic.IsTight;
                                     <div class="flex items-center gap-1.5 flex-wrap">
-                                        <span class="bp-pill bp-pill-accent font-mono !h-6 !px-2 !text-[11px]">@_analysis.Asymptotic.BigO</span>
-                                        <span class="bp-pill @(_analysis.Asymptotic.IsTight ? "bp-pill-positive" : "bp-pill-neutral") font-mono !h-6 !px-2 !text-[11px]">
-                                            @(_analysis.Asymptotic.IsTight ? _analysis.Asymptotic.BigTheta : "Θ: Not tight")
+                                        <span class="bp-pill bp-pill-accent font-mono !h-6 !px-2 !text-[11px]">@dispBigO</span>
+                                        <span class="bp-pill @(dispTight ? "bp-pill-positive" : "bp-pill-neutral") font-mono !h-6 !px-2 !text-[11px]">
+                                            @dispTheta
                                         </span>
                                     </div>
                                 }
@@ -189,8 +192,11 @@
 
                             @if (_analysis is not null)
                             {
+                                var summaryLatex = _analysis.Recurrence is not null
+                                    ? _analysis.Recurrence.RecurrenceLatex
+                                    : $"T({_analysis.PrimaryVariable}) = {(ActiveCase?.Latex ?? "0")}";
                                 <div class="overflow-x-auto py-0.5">
-                                    <MathFormula DisplayMode="true" Latex="@($"T({_analysis.PrimaryVariable}) = {(ActiveCase?.Latex ?? "0")}")" />
+                                    <MathFormula DisplayMode="true" Latex="@summaryLatex" />
                                 </div>
                             }
 
