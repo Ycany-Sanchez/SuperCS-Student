@@ -153,10 +153,11 @@ public sealed class AsymptoticAndRecurrenceTests
             "nested-start3", "nested-start4", "recur-factorial", "recur-n2", "recur-n3",
             "recur-log", "recur-linear-div2",
             "sort-bubble", "sort-selection", "sort-insertion", "sort-counting",
-            "sort-merge", "sort-quick", "recur-hanoi"
+            "sort-merge", "sort-quick", "sort-heap", "sort-shell", "sort-radix", "sort-bucket",
+            "recur-hanoi"
         ];
 
-        Assert.Equal(31, AlgorithmPresets.All.Count);
+        Assert.Equal(35, AlgorithmPresets.All.Count);
 
         foreach (var key in requiredKeys)
         {
@@ -188,7 +189,7 @@ public sealed class AsymptoticAndRecurrenceTests
     [Fact]
     public void BlankPreset_ResolvesCleanly_Preserves24Presets_AndAnalyzesAsConstantZero()
     {
-        Assert.Equal(31, AlgorithmPresets.All.Count);
+        Assert.Equal(35, AlgorithmPresets.All.Count);
         Assert.DoesNotContain(AlgorithmPresets.All, p => string.Equals(p.Key, "blank-custom", StringComparison.OrdinalIgnoreCase));
 
         var blank = AlgorithmPresets.Blank;
@@ -241,6 +242,10 @@ public sealed class AsymptoticAndRecurrenceTests
     [InlineData("sort-counting", "O(n)")]
     [InlineData("sort-merge", "O(n log n)")]
     [InlineData("sort-quick", "O(n log n)")]
+    [InlineData("sort-heap", "O(n log n)")]
+    [InlineData("sort-shell", "O(n log n)")]
+    [InlineData("sort-radix", "O(n log n)")]
+    [InlineData("sort-bucket", "O(n^2)")]
     [InlineData("recur-hanoi", "O(2^n)")]
     public void SortingAndHanoiPresets_AnalyzeToExpectedWorstCaseClass(string key, string expectedBigO)
     {

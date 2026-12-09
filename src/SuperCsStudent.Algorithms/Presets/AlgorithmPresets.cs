@@ -619,6 +619,121 @@ public static class AlgorithmPresets
                     }),
                 spec: new RecurrenceSpec(1, 1, 2, DivideByB: 2, SubtractC: null, NonRecursiveWorkLatex: "n", WorkPolyDegreeK: 1)),
 
+            BuildIterative(
+                key: "sort-heap",
+                title: "Heap Sort",
+                category: "Sorting Algorithms",
+                description: "Builds a max-heap and extracts the maximum n times with O(log_2 n) heapify sift-down -> Θ(n log n).",
+                ast: new AlgorithmFunction(
+                    "heapSort",
+                    new[] { "arr[]", "n" },
+                    new AlgorithmStatement[]
+                    {
+                        new DeclareStatement(new[] { "i", "k", "temp" }, "hs_decl"),
+                        new ForStatement("i", "1", "<=", "n", "++", "1", new AlgorithmStatement[]
+                        {
+                            new AssignStatement("temp", "=", new ArrayAccessExpr("arr", "0"), "hs_swap1"),
+                            new AssignStatement("arr[0]", "=", new ArrayAccessExpr("arr", "i"), "hs_swap2"),
+                            new AssignStatement("arr[i]", "=", new VariableExpr("temp"), "hs_swap3"),
+                            new ForStatement("k", "1", "<=", "n", "*=", "2", new AlgorithmStatement[]
+                            {
+                                new AssignStatement("temp", "=", new ArrayAccessExpr("arr", "k"), "hs_sift")
+                            }, "hs_heapify")
+                        }, "hs_for_i"),
+                        new ReturnStatement(new VariableExpr("arr"), "hs_ret")
+                    })),
+
+            BuildIterative(
+                key: "sort-shell",
+                title: "Shell Sort",
+                category: "Sorting Algorithms",
+                description: "Halving gap sequence (log_2 n passes) performing gapped insertion shifts across the array -> Θ(n log n) passes (O(n^2) worst with n/2 gaps).",
+                ast: new AlgorithmFunction(
+                    "shellSort",
+                    new[] { "arr[]", "n" },
+                    new AlgorithmStatement[]
+                    {
+                        new DeclareStatement(new[] { "gap", "i", "temp" }, "sh_decl"),
+                        new ForStatement("gap", "1", "<=", "n", "*=", "2", new AlgorithmStatement[]
+                        {
+                            new ForStatement("i", "1", "<=", "n", "++", "1", new AlgorithmStatement[]
+                            {
+                                new IfStatement(
+                                    new BinaryExpr("<", new ArrayAccessExpr("arr", "i"), new ArrayAccessExpr("arr", "i - 1")),
+                                    new AlgorithmStatement[]
+                                    {
+                                        new AssignStatement("temp", "=", new ArrayAccessExpr("arr", "i"), "sh_sw1"),
+                                        new AssignStatement("arr[i]", "=", new ArrayAccessExpr("arr", "i - 1"), "sh_sw2"),
+                                        new AssignStatement("arr[i - 1]", "=", new VariableExpr("temp"), "sh_sw3")
+                                    },
+                                    Array.Empty<AlgorithmStatement>(),
+                                    "sh_if")
+                            }, "sh_for_i")
+                        }, "sh_for_gap"),
+                        new ReturnStatement(new VariableExpr("arr"), "sh_ret")
+                    })),
+
+            BuildIterative(
+                key: "sort-radix",
+                title: "Radix Sort",
+                category: "Sorting Algorithms",
+                description: "Runs stable counting-sort passes for each base-10 digit (exp *= 10) -> Θ(d · (n + 10)) = Θ(n log_10 n).",
+                ast: new AlgorithmFunction(
+                    "radixSort",
+                    new[] { "arr[]", "n" },
+                    new AlgorithmStatement[]
+                    {
+                        new DeclareStatement(new[] { "exp", "i" }, "rx_decl"),
+                        new ForStatement("exp", "1", "<=", "n", "*=", "10", new AlgorithmStatement[]
+                        {
+                            new ForStatement("i", "1", "<=", "n", "++", "1", new AlgorithmStatement[]
+                            {
+                                new AssignStatement("count[i]", "+=", new LiteralExpr("1"), "rx_count")
+                            }, "rx_for_count"),
+                            new ForStatement("i", "1", "<=", "n", "++", "1", new AlgorithmStatement[]
+                            {
+                                new AssignStatement("output[i]", "=", new ArrayAccessExpr("arr", "i"), "rx_place")
+                            }, "rx_for_place")
+                        }, "rx_for_exp"),
+                        new ReturnStatement(new VariableExpr("output"), "rx_ret")
+                    })),
+
+            BuildIterative(
+                key: "sort-bucket",
+                title: "Bucket Sort",
+                category: "Sorting Algorithms",
+                description: "Scatters n elements into buckets and insertion-sorts each bucket -> Best Θ(n) uniform distribution, Worst Θ(n^2) single bucket.",
+                ast: new AlgorithmFunction(
+                    "bucketSort",
+                    new[] { "arr[]", "n" },
+                    new AlgorithmStatement[]
+                    {
+                        new DeclareStatement(new[] { "i", "j", "key" }, "bk_decl"),
+                        new ForStatement("i", "1", "<=", "n", "++", "1", new AlgorithmStatement[]
+                        {
+                            new AssignStatement("bucket[i]", "=", new ArrayAccessExpr("arr", "i"), "bk_scatter")
+                        }, "bk_for_scatter"),
+                        new ForStatement("i", "1", "<=", "n", "++", "1", new AlgorithmStatement[]
+                        {
+                            new AssignStatement("key", "=", new ArrayAccessExpr("bucket", "i"), "bk_key"),
+                            new ForStatement("j", "1", "<=", "i", "++", "1", new AlgorithmStatement[]
+                            {
+                                new IfStatement(
+                                    new BinaryExpr("<", new VariableExpr("key"), new ArrayAccessExpr("bucket", "j")),
+                                    new AlgorithmStatement[]
+                                    {
+                                        new AssignStatement("bucket[j + 1]", "=", new ArrayAccessExpr("bucket", "j"), "bk_shift")
+                                    },
+                                    new AlgorithmStatement[]
+                                    {
+                                        new BreakStatement("bk_break")
+                                    },
+                                    "bk_if")
+                            }, "bk_for_j")
+                        }, "bk_for_sort"),
+                        new ReturnStatement(new VariableExpr("bucket"), "bk_ret")
+                    })),
+
             BuildRecursive(
                 key: "recur-hanoi",
                 title: "Tower of Hanoi",
