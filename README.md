@@ -1,6 +1,7 @@
 # Super CS Student
 
 An offline web studio for Computer Science coursework covering Automata and Formal Languages, Algorithm Runtime Analysis, and Data Structures. Built with .NET 8 Blazor Server.
+
 Web access at: https://supercs-student.onrender.com
 
 ## What It Includes
