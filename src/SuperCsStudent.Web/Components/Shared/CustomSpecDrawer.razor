@@ -17,7 +17,7 @@
                     <span class="bp-info-popover" role="tooltip">@HintText</span>
                 </span>
             }
-            @if (IsNfa && (_doesNotActive || SpecLooksNegated))
+            @if (IsNfa && SpecLooksNegated)
             {
                 <span class="bp-pill bp-pill-warning text-[11px]">Does not → DFA</span>
             }
@@ -102,7 +102,6 @@
     [Parameter] public string SubmitLabel { get; set; } = "Build";
     [Parameter] public string Placeholder { get; set; } = string.Empty;
     [Parameter] public string? HintText { get; set; }
-    [Parameter] public bool IsFa { get; set; }
     [Parameter] public bool IsNfa { get; set; }
     [Parameter] public string SpecText { get; set; } = string.Empty;
     [Parameter] public EventCallback<string> SpecTextChanged { get; set; }
@@ -119,7 +118,6 @@
 
     private string _saveName = string.Empty;
     private string? _lastSyncedSavedId;
-    private bool _doesNotActive;
     private bool _justSaved;
 
     private bool SpecLooksNegated =>
@@ -140,33 +138,11 @@
         }
     }
 
-    private Task OnSpecInput(ChangeEventArgs e)
-    {
-        var val = e.Value?.ToString() ?? string.Empty;
-        if (_doesNotActive && string.IsNullOrWhiteSpace(val)) _doesNotActive = false;
-        return SpecTextChanged.InvokeAsync(val);
-    }
+    private Task OnSpecInput(ChangeEventArgs e) =>
+        SpecTextChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty);
 
     private Task OnAlphabetInput(ChangeEventArgs e) =>
         AlphabetTextChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty);
-
-    private async Task ToggleDoesNot()
-    {
-        _doesNotActive = !_doesNotActive;
-        var current = (SpecText ?? string.Empty).Trim();
-        if (current.Length == 0) return;
-
-        string next;
-        if (_doesNotActive)
-        {
-            next = ApplyDoesNotPrefix(current);
-        }
-        else
-        {
-            next = StripDoesNotPrefix(current);
-        }
-        await SpecTextChanged.InvokeAsync(next);
-    }
 
     private async Task OnInputKeyDown(KeyboardEventArgs e)
     {
@@ -176,22 +152,10 @@
         }
     }
 
-    private async Task TriggerSubmitAsync()
-    {
-        if (IsFa && _doesNotActive && !SpecLooksNegated && !string.IsNullOrWhiteSpace(SpecText))
-        {
-            await SpecTextChanged.InvokeAsync(ApplyDoesNotPrefix(SpecText.Trim()));
-        }
-        await OnSubmit.InvokeAsync();
-    }
+    private Task TriggerSubmitAsync() => OnSubmit.InvokeAsync();
 
     private async Task TriggerSaveAsync()
     {
-        if (IsFa && _doesNotActive && !SpecLooksNegated && !string.IsNullOrWhiteSpace(SpecText))
-        {
-            await SpecTextChanged.InvokeAsync(ApplyDoesNotPrefix(SpecText.Trim()));
-        }
-
         var clean = (SpecText ?? string.Empty).Trim();
         var name = string.IsNullOrWhiteSpace(_saveName)
             ? (clean.Length == 0 ? "Custom constraint" : (clean.Length <= 34 ? clean : clean[..31].TrimEnd() + "…"))
@@ -210,36 +174,5 @@
         if (string.IsNullOrWhiteSpace(ActiveSavedId)) return;
         await OnDeleteSaved.InvokeAsync(ActiveSavedId);
         _saveName = string.Empty;
-    }
-
-    private static string ApplyDoesNotPrefix(string spec)
-    {
-        if (spec.StartsWith("starts with ", StringComparison.OrdinalIgnoreCase))
-            return "does not start with " + spec[12..];
-        if (spec.StartsWith("ends with ", StringComparison.OrdinalIgnoreCase))
-            return "does not end with " + spec[10..];
-        if (spec.StartsWith("contains ", StringComparison.OrdinalIgnoreCase))
-            return "does not contain " + spec[9..];
-        if (spec.StartsWith("equals ", StringComparison.OrdinalIgnoreCase))
-            return "does not equal " + spec[7..];
-        if (spec.StartsWith("does not ", StringComparison.OrdinalIgnoreCase) ||
-            spec.StartsWith("NOT (", StringComparison.OrdinalIgnoreCase))
-            return spec;
-        return $"NOT ({spec})";
-    }
-
-    private static string StripDoesNotPrefix(string spec)
-    {
-        if (spec.StartsWith("does not start with ", StringComparison.OrdinalIgnoreCase))
-            return "starts with " + spec[20..];
-        if (spec.StartsWith("does not end with ", StringComparison.OrdinalIgnoreCase))
-            return "ends with " + spec[18..];
-        if (spec.StartsWith("does not contain ", StringComparison.OrdinalIgnoreCase))
-            return "contains " + spec[17..];
-        if (spec.StartsWith("does not equal ", StringComparison.OrdinalIgnoreCase))
-            return "equals " + spec[15..];
-        if (spec.StartsWith("NOT (", StringComparison.OrdinalIgnoreCase) && spec.EndsWith(')'))
-            return spec[5..^1].Trim();
-        return spec;
     }
 }
