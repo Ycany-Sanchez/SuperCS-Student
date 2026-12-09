@@ -34,18 +34,6 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-        @if (IsFa)
-        {
-            <button type="button"
-                    class="bp-does-not-pill"
-                    data-active="@(_doesNotActive ? "true" : "false")"
-                    aria-pressed="@(_doesNotActive ? "true" : "false")"
-                    title="Negate this rule (default is positive)"
-                    @onclick="ToggleDoesNot">
-                Does not
-            </button>
-        }
-
         <input type="text"
                class="bp-input !h-8 font-mono text-xs flex-1 min-w-[220px]"
                placeholder="@Placeholder"
