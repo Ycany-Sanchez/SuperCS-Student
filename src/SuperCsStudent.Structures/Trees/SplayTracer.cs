@@ -77,12 +77,12 @@ public sealed class SplayTracer
         var steps = new List<TraceStep<TreeStepState>>();
         var ops = new List<string>();
         ExecuteSearch(key, steps, ops, out var found);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             SplayPseudocode,
             ops,
             found ? $"Found {key} and splayed it to root." : $"Key {key} not found; splayed last visited node.",
-            isSuccess: found);
+            isSuccess: found), TreeReferenceKind.Splay, TreeReferenceOp.Search);
     }
 
     public TraceTimeline<TreeStepState> Insert(int key)
@@ -90,12 +90,12 @@ public sealed class SplayTracer
         var steps = new List<TraceStep<TreeStepState>>();
         var ops = new List<string>();
         ExecuteInsert(key, steps, ops, out var inserted);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             SplayPseudocode,
             ops,
             inserted ? $"Inserted {key} and splayed it to root." : $"Key {key} already exists; splayed existing node to root.",
-            isSuccess: inserted);
+            isSuccess: inserted), TreeReferenceKind.Splay, TreeReferenceOp.Insert);
     }
 
     public TraceTimeline<TreeStepState> Delete(int key)
@@ -103,12 +103,12 @@ public sealed class SplayTracer
         var steps = new List<TraceStep<TreeStepState>>();
         var ops = new List<string>();
         ExecuteDelete(key, steps, ops, out var deleted);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             DeletePseudocode,
             ops,
             deleted ? $"Deleted {key} using {Ruleset.SplayDeleteStrategy}." : $"Key {key} not found; splayed last visited node.",
-            isSuccess: deleted);
+            isSuccess: deleted), TreeReferenceKind.Splay, TreeReferenceOp.Delete);
     }
 
     public TraceTimeline<TreeStepState> RunScript(string script)
@@ -147,12 +147,12 @@ public sealed class SplayTracer
             steps.Add(MakeStep(0, "No Operations", "No valid splay commands parsed.", null, Array.Empty<string>()));
         }
 
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             SplayPseudocode,
             ops,
             $"Executed {commands.Count} splay operation(s). Root: {RootKey?.ToString() ?? "none"}.",
-            isSuccess: allOk);
+            isSuccess: allOk), TreeReferenceKind.Splay, TreeReferenceOp.Batch);
     }
 
     public TreeStepState BuildSnapshot(

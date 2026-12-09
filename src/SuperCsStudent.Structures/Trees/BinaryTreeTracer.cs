@@ -127,7 +127,7 @@ public sealed class BinaryTreeTracer
             2, new[] { _root.Id }, null, "ADD_ROOT", "Root",
             new Dictionary<string, string> { [_root.Id] = SemanticStates.Accepted }));
 
-        return new TraceTimeline<TreeStepState>(steps, pseudocode, ops, $"Added root '{label}'.", isSuccess: true);
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(steps, pseudocode, ops, $"Added root '{label}'.", isSuccess: true), TreeReferenceKind.BinaryTree, TreeReferenceOp.Insert);
     }
 
     public TraceTimeline<TreeStepState> AddLeft(string parentIdOrLabel, string label) =>
@@ -215,14 +215,17 @@ public sealed class BinaryTreeTracer
                 : $"Removed leaf node '{target.Label}'.",
             3, highlights, null, "REMOVE", "Removed", states));
 
-        return new TraceTimeline<TreeStepState>(steps, pseudocode, ops, $"Removed '{target.Label}'.", isSuccess: true);
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(steps, pseudocode, ops, $"Removed '{target.Label}'.", isSuccess: true), TreeReferenceKind.BinaryTree, TreeReferenceOp.Delete);
     }
 
     public TraceTimeline<TreeStepState> TraceWalk(TreeTraversalMode mode) =>
-        TreeTraversalTracer.TraceWalk(
-            ToTraversalNode(_root),
-            mode,
-            (summary, overrides) => BuildSnapshot(summary, overrides));
+        TreeReferenceCode.Attach(
+            TreeTraversalTracer.TraceWalk(
+                ToTraversalNode(_root),
+                mode,
+                (summary, overrides) => BuildSnapshot(summary, overrides)),
+            TreeReferenceKind.BinaryTree,
+            TreeReferenceOp.Search);
 
     private static BinaryTraversalNode? ToTraversalNode(BinaryNode? n) =>
         n is null ? null : new BinaryTraversalNode(n.Id, n.Label, ToTraversalNode(n.Left), ToTraversalNode(n.Right));
@@ -567,7 +570,7 @@ public sealed class BinaryTreeTracer
                 [node.Id] = SemanticStates.Accepted
             }));
 
-        return new TraceTimeline<TreeStepState>(steps, pseudocode, ops, $"Added {sideName.ToLowerInvariant()} child '{label}' to '{parent.Label}'.", isSuccess: true);
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(steps, pseudocode, ops, $"Added {sideName.ToLowerInvariant()} child '{label}' to '{parent.Label}'.", isSuccess: true), TreeReferenceKind.BinaryTree, TreeReferenceOp.Insert);
     }
 
     private LayoutTreeNode ToLayoutNode(BinaryNode node, IReadOnlyDictionary<string, string>? stateOverrides)

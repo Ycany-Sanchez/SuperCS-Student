@@ -4,7 +4,10 @@ namespace SuperCsStudent.Structures.Trees;
 
 public enum TreeReferenceKind
 {
+    BinaryTree,
+    Bst,
     Avl,
+    Splay,
     TwoFour,
     RedBlack
 }
@@ -23,6 +26,133 @@ public enum TreeReferenceOp
 /// </summary>
 public static class TreeReferenceCode
 {
+    // --- Binary Tree ---
+    public static readonly IReadOnlyList<string> BinaryTreeOpsCpp =
+    [
+        "node* addRoot(string elem) {",                                   // 0
+        "    if (root != nullptr) throw logic_error(\"Root exists\");",   // 1
+        "    root = create_node(elem, nullptr);",                         // 2
+        "    return root;",                                               // 3
+        "}",                                                              // 4
+        "node* addLeft(node* p, string elem) {",                          // 5
+        "    if (p->left != nullptr) throw logic_error(\"Has left\");",   // 6
+        "    p->left = create_node(elem, p);",                            // 7
+        "    return p->left;",                                            // 8
+        "}",                                                              // 9
+        "node* addRight(node* p, string elem) {",                         // 10
+        "    if (p->right != nullptr) throw logic_error(\"Has right\");", // 11
+        "    p->right = create_node(elem, p);",                           // 12
+        "    return p->right;",                                           // 13
+        "}",                                                              // 14
+        "void remove(node* n) {",                                         // 15
+        "    if (n->left && n->right) throw logic_error(\"2 children\");",// 16
+        "    node* child = n->left ? n->left : n->right;",                // 17
+        "    if (child) child->parent = n->parent;",                      // 18
+        "    /* reattach child to n->parent (or root) and delete n */",   // 19
+        "}"                                                               // 20
+    ];
+
+    public static readonly IReadOnlyList<string> BinaryTreeTraversalCpp =
+    [
+        "void preorder(node* n) {",                                       // 0
+        "    if (!n) return;",                                            // 1
+        "    visit(n); preorder(n->left); preorder(n->right);",           // 2
+        "}",                                                              // 3
+        "void inorder(node* n) {",                                        // 4
+        "    if (!n) return;",                                            // 5
+        "    inorder(n->left); visit(n); inorder(n->right);",             // 6
+        "}",                                                              // 7
+        "void postorder(node* n) {",                                      // 8
+        "    if (!n) return;",                                            // 9
+        "    postorder(n->left); postorder(n->right); visit(n);",         // 10
+        "}",                                                              // 11
+        "void levelorder(node* root) {",                                  // 12
+        "    queue<node*> q; if (root) q.push(root);",                    // 13
+        "    while (!q.empty()) { node* u = q.front(); q.pop(); visit(u); }", // 14
+        "}"                                                               // 15
+    ];
+
+    // --- Binary Search Tree (BST) ---
+    public static readonly IReadOnlyList<string> BstInsertCpp =
+    [
+        "node* insert(int num) {",                                        // 0
+        "    if (!root) return root = create_node(num, nullptr);",        // 1
+        "    node* curr = root;",                                         // 2
+        "    while (true) {",                                             // 3
+        "        if (num == curr->elem) return curr; // duplicate",       // 4
+        "        if (num < curr->elem) {",                                // 5
+        "            if (!curr->left) return curr->left = create_node(num, curr);", // 6
+        "            curr = curr->left;",                                 // 7
+        "        } else {",                                               // 8
+        "            if (!curr->right) return curr->right = create_node(num, curr);", // 9
+        "            curr = curr->right;",                                // 10
+        "        }",                                                      // 11
+        "    }",                                                          // 12
+        "}"                                                               // 13
+    ];
+
+    public static readonly IReadOnlyList<string> BstDeleteCpp =
+    [
+        "bool remove(int num) {",                                         // 0
+        "    node* n = search_node(root, num);",                          // 1
+        "    if (!n) return false;",                                      // 2
+        "    if (n->left && n->right) {",                                 // 3
+        "        node* r = n->right; while (r->left) r = r->left;",       // 4
+        "        n->elem = r->elem; n = r; // replace with successor",    // 5
+        "    }",                                                          // 6
+        "    node* child = n->left ? n->left : n->right;",                // 7
+        "    if (child) child->parent = n->parent;",                      // 8
+        "    /* reattach child to n->parent (or root) and delete n */",   // 9
+        "    return true;",                                               // 10
+        "}"                                                               // 11
+    ];
+
+    public static readonly IReadOnlyList<string> BstSearchCpp =
+    [
+        "node* search_node(node* n, int num) {",                          // 0
+        "    if (!n || n->elem == num) return n;",                        // 1
+        "    if (num < n->elem) return search_node(n->left, num);",       // 2
+        "    return search_node(n->right, num);",                         // 3
+        "}"                                                               // 4
+    ];
+
+    // --- Splay Tree ---
+    public static readonly IReadOnlyList<string> SplayInsertCpp =
+    [
+        "node* insert(int num) {",                                        // 0
+        "    node* n = bst_insert(num);",                                 // 1
+        "    splay(n); // bring newly inserted node to root",             // 2
+        "    return n;",                                                  // 3
+        "}",                                                              // 4
+        "void splay(node* x) {",                                          // 5
+        "    while (x->parent != nullptr) {",                             // 6
+        "        node* p = x->parent; node* g = p->parent;",              // 7
+        "        if (g == nullptr) { // ZIG step",                        // 8
+        "            if (x == p->left) zigright(x); else zigleft(x);",    // 9
+        "        } else if ((x == p->left) == (p == g->left)) { // ZIG-ZIG", // 10
+        "            if (x == p->left) { zigright(p); zigright(x); }",    // 11
+        "            else              { zigleft(p);  zigleft(x);  }",    // 12
+        "        } else { // ZIG-ZAG",                                    // 13
+        "            if (x == p->right) { zigleft(x); zigright(x); }",    // 14
+        "            else               { zigright(x); zigleft(x); }",    // 15
+        "        }",                                                      // 16
+        "    }",                                                          // 17
+        "    root = x;",                                                  // 18
+        "}"                                                               // 19
+    ];
+
+    public static readonly IReadOnlyList<string> SplayDeleteCpp =
+    [
+        "bool remove(int num) {",                                         // 0
+        "    node* target = bst_search(num);",                            // 1
+        "    if (!target) { splay(last_visited); return false; }",        // 2
+        "    node* par = target->parent;",                                // 3
+        "    bst_remove(target); // replace with predecessor/successor",  // 4
+        "    if (par) splay(par); // splay parent to root",               // 5
+        "    return true;",                                               // 6
+        "}"                                                               // 7
+    ];
+
     // --- AVL Tree ---
     public static readonly IReadOnlyList<string> AvlInsertCpp =
     [
@@ -194,6 +324,16 @@ public static class TreeReferenceCode
 
     private static IReadOnlyList<string> GetCode(TreeReferenceKind kind, TreeReferenceOp op) => (kind, op) switch
     {
+        (TreeReferenceKind.BinaryTree, TreeReferenceOp.Search) => BinaryTreeTraversalCpp,
+        (TreeReferenceKind.BinaryTree, _) => BinaryTreeOpsCpp,
+
+        (TreeReferenceKind.Bst, TreeReferenceOp.Delete) => BstDeleteCpp,
+        (TreeReferenceKind.Bst, TreeReferenceOp.Search) => BstSearchCpp,
+        (TreeReferenceKind.Bst, _) => BstInsertCpp,
+
+        (TreeReferenceKind.Splay, TreeReferenceOp.Delete) => SplayDeleteCpp,
+        (TreeReferenceKind.Splay, _) => SplayInsertCpp,
+
         (TreeReferenceKind.Avl, TreeReferenceOp.Delete) => AvlDeleteCpp,
         (TreeReferenceKind.Avl, TreeReferenceOp.Search) => AvlSearchCpp,
         (TreeReferenceKind.Avl, _) => AvlInsertCpp,
@@ -220,6 +360,84 @@ public static class TreeReferenceCode
         var codeUpper = (opCode ?? string.Empty).ToUpperInvariant();
         int mapped = (kind, op) switch
         {
+            (TreeReferenceKind.BinaryTree, TreeReferenceOp.Search) => codeUpper switch
+            {
+                var c when c.Contains("PRE") => 2,
+                var c when c.Contains("POST") => 10,
+                var c when c.Contains("LEVEL") || c.Contains("BFS") => 14,
+                _ => 6
+            },
+            (TreeReferenceKind.BinaryTree, _) => codeUpper switch
+            {
+                var c when c.Contains("ROOT") => 2,
+                var c when c.Contains("LEFT") => 7,
+                var c when c.Contains("RIGHT") => 12,
+                var c when c.Contains("REMOVE") || c.Contains("DELETE") => 17,
+                _ => 15
+            },
+
+            (TreeReferenceKind.Bst, TreeReferenceOp.Search) => pseudoLine switch
+            {
+                0 => 0,
+                1 => 1,
+                2 => 1,
+                _ => 2
+            },
+            (TreeReferenceKind.Bst, TreeReferenceOp.Delete) => codeUpper switch
+            {
+                var c when c.Contains("SUCC") || c.Contains("PRED") => 5,
+                var c when c.Contains("REMOVE") || c.Contains("DELETE") => 9,
+                _ => pseudoLine switch
+                {
+                    0 => 0,
+                    1 => 1,
+                    2 => 5,
+                    _ => 9
+                }
+            },
+            (TreeReferenceKind.Bst, _) => codeUpper switch
+            {
+                var c when c.Contains("ROOT") => 1,
+                var c when c.Contains("INSERT") => 6,
+                _ => pseudoLine switch
+                {
+                    0 => 0,
+                    1 => 3,
+                    2 => 6,
+                    _ => 9
+                }
+            },
+
+            (TreeReferenceKind.Splay, TreeReferenceOp.Delete) => codeUpper switch
+            {
+                var c when c.Contains("ZIG") || c.Contains("SPLAY") => 5,
+                var c when c.Contains("DELETE") || c.Contains("REMOVE") => 4,
+                _ => pseudoLine switch
+                {
+                    0 => 0,
+                    1 => 1,
+                    2 => 4,
+                    _ => 5
+                }
+            },
+            (TreeReferenceKind.Splay, _) => codeUpper switch
+            {
+                var c when c.Contains("ZIG-ZAG") || c.Contains("ZIGZAG") => 14,
+                var c when c.Contains("ZIG-ZIG") || c.Contains("ZIGZIG") => 11,
+                var c when c.Contains("ZIG") => 9,
+                var c when c.Contains("SPLAY") => 5,
+                var c when c.Contains("INSERT") => 1,
+                _ => pseudoLine switch
+                {
+                    0 => 0,
+                    1 => 1,
+                    2 => 6,
+                    3 => 9,
+                    4 => 11,
+                    _ => 14
+                }
+            },
+
             (TreeReferenceKind.Avl, TreeReferenceOp.Search) => pseudoLine switch
             {
                 0 => 0,

@@ -295,5 +295,24 @@ public sealed class TwoFourAndRedBlackTests
         Assert.NotEmpty(rbTl.SourceCodeLines);
         Assert.All(rbTl.Steps.Where(s => s.ActiveSourceCodeLine.HasValue),
             s => Assert.InRange(s.ActiveSourceCodeLine!.Value, 0, rbTl.SourceCodeLines.Count - 1));
+
+        var bt = new BinaryTreeTracer(TreeRuleset.CourseStandard);
+        var btTl = bt.AddRoot("A");
+        Assert.Equal("C++", btTl.SourceLanguage);
+        Assert.NotEmpty(btTl.SourceCodeLines);
+
+        var bst = new BstTracer(TreeRuleset.CourseStandard);
+        var bstTl = bst.RunScript("insert 20, 10, 30; delete 10");
+        Assert.Equal("C++", bstTl.SourceLanguage);
+        Assert.NotEmpty(bstTl.SourceCodeLines);
+        Assert.All(bstTl.Steps.Where(s => s.ActiveSourceCodeLine.HasValue),
+            s => Assert.InRange(s.ActiveSourceCodeLine!.Value, 0, bstTl.SourceCodeLines.Count - 1));
+
+        var splay = new SplayTracer(TreeRuleset.CourseStandard);
+        var splayTl = splay.RunScript("insert 12, 10, 4, 7; delete 10");
+        Assert.Equal("C++", splayTl.SourceLanguage);
+        Assert.NotEmpty(splayTl.SourceCodeLines);
+        Assert.All(splayTl.Steps.Where(s => s.ActiveSourceCodeLine.HasValue),
+            s => Assert.InRange(s.ActiveSourceCodeLine!.Value, 0, splayTl.SourceCodeLines.Count - 1));
     }
 }

@@ -88,12 +88,12 @@ public sealed class BstTracer
         var steps = new List<TraceStep<TreeStepState>>();
         var ops = new List<string>();
         ExecuteSearch(key, steps, ops, out var found);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             SearchPseudocode,
             ops,
             found ? $"Found key {key}." : $"Key {key} not found.",
-            isSuccess: found);
+            isSuccess: found), TreeReferenceKind.Bst, TreeReferenceOp.Search);
     }
 
     public TraceTimeline<TreeStepState> Insert(int key)
@@ -101,12 +101,12 @@ public sealed class BstTracer
         var steps = new List<TraceStep<TreeStepState>>();
         var ops = new List<string>();
         ExecuteInsert(key, steps, ops, out var inserted);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             InsertPseudocode,
             ops,
             inserted ? $"Inserted {key}." : $"Duplicate key {key} ignored.",
-            isSuccess: inserted);
+            isSuccess: inserted), TreeReferenceKind.Bst, TreeReferenceOp.Insert);
     }
 
     public TraceTimeline<TreeStepState> Delete(int key)
@@ -114,12 +114,12 @@ public sealed class BstTracer
         var steps = new List<TraceStep<TreeStepState>>();
         var ops = new List<string>();
         ExecuteDelete(key, steps, ops, out var deleted);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             DeletePseudocode,
             ops,
             deleted ? $"Deleted {key}." : $"Key {key} not found.",
-            isSuccess: deleted);
+            isSuccess: deleted), TreeReferenceKind.Bst, TreeReferenceOp.Delete);
     }
 
     public TraceTimeline<TreeStepState> RunScript(string script)
@@ -158,12 +158,12 @@ public sealed class BstTracer
             steps.Add(MakeStep(0, "No Operations", "No valid BST commands parsed.", null, Array.Empty<string>()));
         }
 
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             InsertPseudocode,
             ops,
             $"Executed {commands.Count} BST operation(s). Nodes: {Count}.",
-            isSuccess: allOk);
+            isSuccess: allOk), TreeReferenceKind.Bst, TreeReferenceOp.Batch);
     }
 
     public TreeStepState BuildSnapshot(
