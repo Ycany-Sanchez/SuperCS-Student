@@ -505,19 +505,45 @@
                         }
                     }
 
-                    @* Synchronized Pseudocode *@
-                    @if (ActivePseudocode.Count > 0)
+                    @* Synchronized Pseudocode / Actual C++ Code *@
+                    @if (ActivePseudocode.Count > 0 || ActiveSourceCode.Count > 0)
                     {
-                        <div class="bp-card p-2.5 space-y-0.5 font-mono text-[11.5px]">
-                            <div class="px-1.5 pb-1 text-[11px] font-sans font-semibold" style="color: var(--muted);">Pseudocode</div>
-                            @for (var i = 0; i < ActivePseudocode.Count; i++)
-                            {
-                                var activeLine = ActivePseudocodeLine == i;
-                                <div class="px-2 py-1 rounded whitespace-pre-wrap"
-                                     style="@(activeLine ? "background: var(--accent-soft); color: var(--text); font-weight: 600;" : "color: var(--muted);")">
-                                    <span class="inline-block w-4 tnum mr-1.5 opacity-60">@(i + 1)</span>@ActivePseudocode[i]
-                                </div>
-                            }
+                        var showSource = _codeViewMode == "cpp" && ActiveSourceCode.Count > 0;
+                        var displayLines = showSource ? ActiveSourceCode : ActivePseudocode;
+                        var activeLineIdx = showSource ? ActiveSourceCodeLine : ActivePseudocodeLine;
+                        <div class="bp-card p-2.5 space-y-1 font-mono text-[11.5px]">
+                            <div class="px-1 pb-1 flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-sans font-semibold" style="color: var(--muted);">
+                                    @(showSource ? $"{ActiveSourceLanguage} Implementation" : "Pseudocode")
+                                </span>
+                                @if (ActiveSourceCode.Count > 0)
+                                {
+                                    <div class="bp-seg" role="group" aria-label="Code view mode">
+                                        <button type="button"
+                                                class="bp-seg-btn !h-6 !px-2 !text-[10.5px] font-sans"
+                                                data-active="@(!showSource ? "true" : "false")"
+                                                @onclick='() => _codeViewMode = "pseudocode"'>
+                                            Pseudocode
+                                        </button>
+                                        <button type="button"
+                                                class="bp-seg-btn !h-6 !px-2 !text-[10.5px] font-sans"
+                                                data-active="@(showSource ? "true" : "false")"
+                                                @onclick='() => _codeViewMode = "cpp"'>
+                                            @ActiveSourceLanguage Code
+                                        </button>
+                                    </div>
+                                }
+                            </div>
+                            <div class="max-h-72 overflow-y-auto space-y-0.5">
+                                @for (var i = 0; i < displayLines.Count; i++)
+                                {
+                                    var activeLine = activeLineIdx == i;
+                                    <div class="px-2 py-0.5 rounded whitespace-pre-wrap"
+                                         style="@(activeLine ? "background: var(--accent-soft); color: var(--text); font-weight: 600;" : "color: var(--muted);")">
+                                        <span class="inline-block w-5 tnum mr-1.5 opacity-60">@(i + 1)</span>@displayLines[i]
+                                    </div>
+                                }
+                            </div>
                         </div>
                     }
                 }
@@ -787,13 +813,22 @@
         _rbCompareView != RedBlackCompareView.None &&
         ActiveCompareScene is not null;
 
+    private string _codeViewMode = "pseudocode";
+
     private string? ActiveStepTitle => _category == StructureCategory.Graph ? ActiveGraphStep?.Title : ActiveTreeStep?.Title;
     private string? ActiveStepExplanation => _category == StructureCategory.Graph ? ActiveGraphStep?.Explanation : ActiveTreeStep?.Explanation;
     private string? ActiveOperationCode => _category == StructureCategory.Graph ? ActiveGraphStep?.OperationCode : ActiveTreeStep?.OperationCode;
     private int? ActivePseudocodeLine => _category == StructureCategory.Graph ? ActiveGraphStep?.ActivePseudocodeLine : ActiveTreeStep?.ActivePseudocodeLine;
+    private int? ActiveSourceCodeLine => _category == StructureCategory.Graph ? ActiveGraphStep?.ActiveSourceCodeLine : ActiveTreeStep?.ActiveSourceCodeLine;
     private IReadOnlyList<string> ActivePseudocode => _category == StructureCategory.Graph
         ? (_graphTimeline?.PseudocodeLines ?? Array.Empty<string>())
         : (_treeTimeline?.PseudocodeLines ?? Array.Empty<string>());
+    private IReadOnlyList<string> ActiveSourceCode => _category == StructureCategory.Graph
+        ? (_graphTimeline?.SourceCodeLines ?? Array.Empty<string>())
+        : (_treeTimeline?.SourceCodeLines ?? Array.Empty<string>());
+    private string ActiveSourceLanguage => _category == StructureCategory.Graph
+        ? (_graphTimeline?.SourceLanguage ?? "C++")
+        : (_treeTimeline?.SourceLanguage ?? "C++");
     private IReadOnlyList<string> ActiveOperationLog => _category == StructureCategory.Graph
         ? (_graphTimeline?.OperationLog ?? Array.Empty<string>())
         : (_treeTimeline?.OperationLog ?? Array.Empty<string>());

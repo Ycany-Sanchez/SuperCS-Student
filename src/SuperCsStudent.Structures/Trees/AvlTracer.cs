@@ -98,12 +98,12 @@ public sealed class AvlTracer
         var steps = new List<TraceStep<TreeStepState>>();
         var ops = new List<string>();
         ExecuteSearch(key, steps, ops, out var found);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             SearchPseudocode,
             ops,
             found ? $"Found key {key}." : $"Key {key} not found.",
-            isSuccess: found);
+            isSuccess: found), TreeReferenceKind.Avl, TreeReferenceOp.Search);
     }
 
     public TraceTimeline<TreeStepState> Insert(int key)
@@ -112,12 +112,12 @@ public sealed class AvlTracer
         var steps = new List<TraceStep<TreeStepState>>();
         var ops = new List<string>();
         ExecuteInsert(key, steps, ops, out var inserted);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             InsertPseudocode,
             ops,
             inserted ? $"Inserted {key} and restored AVL balance." : $"Duplicate key {key} ignored.",
-            isSuccess: inserted);
+            isSuccess: inserted), TreeReferenceKind.Avl, TreeReferenceOp.Insert);
     }
 
     public TraceTimeline<TreeStepState> Delete(int key)
@@ -126,12 +126,12 @@ public sealed class AvlTracer
         var steps = new List<TraceStep<TreeStepState>>();
         var ops = new List<string>();
         ExecuteDelete(key, steps, ops, out var deleted);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             DeletePseudocode,
             ops,
             deleted ? $"Deleted {key} and restored AVL balance." : $"Key {key} not found.",
-            isSuccess: deleted);
+            isSuccess: deleted), TreeReferenceKind.Avl, TreeReferenceOp.Delete);
     }
 
     public TraceTimeline<TreeStepState> RunScript(string script)
@@ -171,12 +171,12 @@ public sealed class AvlTracer
             steps.Add(MakeStep(0, "No Operations", "No valid AVL commands parsed.", null, Array.Empty<string>()));
         }
 
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             InsertPseudocode,
             ops,
             $"Executed {commands.Count} AVL operation(s). Nodes: {Count}, Height: {GetHeight()}.",
-            isSuccess: allOk);
+            isSuccess: allOk), TreeReferenceKind.Avl, TreeReferenceOp.Batch);
     }
 
     public TreeStepState BuildSnapshot(

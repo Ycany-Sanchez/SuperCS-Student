@@ -9,12 +9,15 @@ public sealed record TraceStep<TState>(
     IReadOnlyList<string> HighlightedNodeIds,
     IReadOnlyList<string> HighlightedEdgeIds,
     string? OperationCode = null,
-    string? BadgeLabel = null);
+    string? BadgeLabel = null,
+    int? ActiveSourceCodeLine = null);
 
 public sealed class TraceTimeline<TState>
 {
     public IReadOnlyList<TraceStep<TState>> Steps { get; }
     public IReadOnlyList<string> PseudocodeLines { get; }
+    public IReadOnlyList<string> SourceCodeLines { get; }
+    public string SourceLanguage { get; }
     public IReadOnlyList<string> OperationLog { get; }
     public string Summary { get; }
     public bool IsSuccess { get; }
@@ -24,10 +27,14 @@ public sealed class TraceTimeline<TState>
         IReadOnlyList<string>? pseudocodeLines = null,
         IReadOnlyList<string>? operationLog = null,
         string summary = "",
-        bool isSuccess = true)
+        bool isSuccess = true,
+        IReadOnlyList<string>? sourceCodeLines = null,
+        string sourceLanguage = "C++")
     {
         Steps = steps;
         PseudocodeLines = pseudocodeLines ?? Array.Empty<string>();
+        SourceCodeLines = sourceCodeLines ?? Array.Empty<string>();
+        SourceLanguage = sourceLanguage;
         OperationLog = operationLog ?? Array.Empty<string>();
         Summary = summary;
         IsSuccess = isSuccess;

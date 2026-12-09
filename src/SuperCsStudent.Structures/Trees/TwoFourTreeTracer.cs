@@ -101,12 +101,12 @@ public sealed class TwoFourTreeTracer
         var steps = new List<TraceStep<TreeStepState>>();
         var ops = new List<string>();
         ExecuteSearch(key, steps, ops, out var found);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             InsertPseudocode,
             ops,
             found ? $"Found key {key}." : $"Key {key} not found.",
-            isSuccess: found);
+            isSuccess: found), TreeReferenceKind.TwoFour, TreeReferenceOp.Search);
     }
 
     public TraceTimeline<TreeStepState> Insert(int key)
@@ -114,12 +114,12 @@ public sealed class TwoFourTreeTracer
         var steps = new List<TraceStep<TreeStepState>>();
         var ops = new List<string>();
         ExecuteInsert(key, steps, ops, out var inserted);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             InsertPseudocode,
             ops,
             inserted ? $"Inserted {key} into (2,4) tree." : $"Duplicate key {key} ignored.",
-            isSuccess: inserted);
+            isSuccess: inserted), TreeReferenceKind.TwoFour, TreeReferenceOp.Insert);
     }
 
     public TraceTimeline<TreeStepState> Delete(int key)
@@ -127,12 +127,12 @@ public sealed class TwoFourTreeTracer
         var steps = new List<TraceStep<TreeStepState>>();
         var ops = new List<string>();
         ExecuteDelete(key, steps, ops, out var deleted);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             DeletePseudocode,
             ops,
             deleted ? $"Deleted {key} from (2,4) tree." : $"Key {key} not found.",
-            isSuccess: deleted);
+            isSuccess: deleted), TreeReferenceKind.TwoFour, TreeReferenceOp.Delete);
     }
 
     public TraceTimeline<TreeStepState> RunScript(string script)
@@ -171,12 +171,12 @@ public sealed class TwoFourTreeTracer
             steps.Add(MakeStep(0, "No Operations", "No valid (2,4) tree commands parsed.", null, Array.Empty<string>()));
         }
 
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             InsertPseudocode,
             ops,
             $"Executed {commands.Count} (2,4) operation(s). Keys: {KeyCount}.",
-            isSuccess: allOk);
+            isSuccess: allOk), TreeReferenceKind.TwoFour, TreeReferenceOp.Batch);
     }
 
     public TreeStepState BuildSnapshot(

@@ -271,4 +271,29 @@ public sealed class TwoFourAndRedBlackTests
         var cleared = rb.BuildSnapshot("Cleared");
         Assert.Empty(cleared.SplayCompareScene!.Nodes);
     }
+
+    [Fact]
+    public void Avl_TwoFour_And_RedBlack_AttachSynchronizedCppReferenceCode()
+    {
+        var avl = new AvlTracer(TreeRuleset.CourseStandard);
+        var avlTl = avl.RunScript("insert 10, 20, 30; delete 10");
+        Assert.Equal("C++", avlTl.SourceLanguage);
+        Assert.NotEmpty(avlTl.SourceCodeLines);
+        Assert.All(avlTl.Steps.Where(s => s.ActiveSourceCodeLine.HasValue),
+            s => Assert.InRange(s.ActiveSourceCodeLine!.Value, 0, avlTl.SourceCodeLines.Count - 1));
+
+        var tf = new TwoFourTreeTracer(TreeRuleset.CourseStandard);
+        var tfTl = tf.RunScript("insert 4, 6, 12, 15, 3; delete 12");
+        Assert.Equal("C++", tfTl.SourceLanguage);
+        Assert.NotEmpty(tfTl.SourceCodeLines);
+        Assert.All(tfTl.Steps.Where(s => s.ActiveSourceCodeLine.HasValue),
+            s => Assert.InRange(s.ActiveSourceCodeLine!.Value, 0, tfTl.SourceCodeLines.Count - 1));
+
+        var rb = new RedBlackTreeTracer(TreeRuleset.CourseStandard);
+        var rbTl = rb.RunScript("insert 10, 20, 30, 15; delete 20");
+        Assert.Equal("C++", rbTl.SourceLanguage);
+        Assert.NotEmpty(rbTl.SourceCodeLines);
+        Assert.All(rbTl.Steps.Where(s => s.ActiveSourceCodeLine.HasValue),
+            s => Assert.InRange(s.ActiveSourceCodeLine!.Value, 0, rbTl.SourceCodeLines.Count - 1));
+    }
 }

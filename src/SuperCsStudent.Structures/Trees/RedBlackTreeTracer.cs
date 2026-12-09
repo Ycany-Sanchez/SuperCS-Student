@@ -220,12 +220,12 @@ public sealed class RedBlackTreeTracer
         var ops = new List<string>();
         ApplySplayCompanionCommand(TreeCommandKind.Search, key);
         ExecuteSearch(key, steps, ops, out var found);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             InsertPseudocode,
             ops,
             found ? $"Found key {key}." : $"Key {key} not found.",
-            isSuccess: found);
+            isSuccess: found), TreeReferenceKind.RedBlack, TreeReferenceOp.Search);
     }
 
     public TraceTimeline<TreeStepState> Insert(int key)
@@ -234,12 +234,12 @@ public sealed class RedBlackTreeTracer
         var ops = new List<string>();
         ApplySplayCompanionCommand(TreeCommandKind.Insert, key);
         ExecuteInsert(key, steps, ops, out var inserted);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             InsertPseudocode,
             ops,
             inserted ? $"Inserted {key} and preserved Red-Black invariants." : $"Duplicate key {key} ignored.",
-            isSuccess: inserted);
+            isSuccess: inserted), TreeReferenceKind.RedBlack, TreeReferenceOp.Insert);
     }
 
     public TraceTimeline<TreeStepState> Delete(int key)
@@ -248,12 +248,12 @@ public sealed class RedBlackTreeTracer
         var ops = new List<string>();
         ApplySplayCompanionCommand(TreeCommandKind.Delete, key);
         ExecuteDelete(key, steps, ops, out var deleted);
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             DeletePseudocode,
             ops,
             deleted ? $"Deleted {key} and preserved Red-Black invariants." : $"Key {key} not found.",
-            isSuccess: deleted);
+            isSuccess: deleted), TreeReferenceKind.RedBlack, TreeReferenceOp.Delete);
     }
 
     public TraceTimeline<TreeStepState> RunScript(string script)
@@ -295,12 +295,12 @@ public sealed class RedBlackTreeTracer
             steps.Add(MakeStep(0, "No Operations", "No valid Red-Black commands parsed.", null, Array.Empty<string>()));
         }
 
-        return new TraceTimeline<TreeStepState>(
+        return TreeReferenceCode.Attach(new TraceTimeline<TreeStepState>(
             steps,
             InsertPseudocode,
             ops,
             $"Executed {commands.Count} Red-Black operation(s). Nodes: {Count}, Black Depth: {GetBlackHeight()}.",
-            isSuccess: allOk);
+            isSuccess: allOk), TreeReferenceKind.RedBlack, TreeReferenceOp.Batch);
     }
 
     public TreeStepState BuildSnapshot(
