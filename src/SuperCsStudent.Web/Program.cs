@@ -8,6 +8,8 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddScoped<AppStateService>();
+builder.Services.AddScoped<SupabaseWorkspaceService>();
+builder.Services.Configure<SupabaseOptions>(builder.Configuration.GetSection(SupabaseOptions.SectionName));
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {

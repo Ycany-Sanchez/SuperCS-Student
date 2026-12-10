@@ -1,6 +1,7 @@
 ﻿@inherits LayoutComponentBase
 @implements IAsyncDisposable
 @inject AppStateService AppState
+@inject SupabaseWorkspaceService Workspace
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
@@ -46,6 +47,12 @@
             @RenderNavLink("/automata", "Automata & Languages", "automata")
             @RenderNavLink("/daa", "Runtime Analyzer", "daa")
             @RenderNavLink("/structures", "Trees & Graphs", "structures")
+            <div class="pt-3 pb-1 px-2 text-[11px] font-medium @(EffectiveSidebarCollapsed ? "hidden" : "")" style="color: var(--faint);">Cloud</div>
+            @if (EffectiveSidebarCollapsed)
+            {
+                <div class="my-1.5 mx-2 h-px" style="background: var(--border);"></div>
+            }
+            @RenderNavLink("/notes", "Study Notebook", "notes")
         </nav>
 
         <div class="p-2 space-y-1">
@@ -104,6 +111,7 @@
             <div class="flex items-center gap-2.5 min-w-0">
                 <span class="text-xs font-medium truncate" style="color: var(--muted);">@CurrentBreadcrumb</span>
             </div>
+            <AuthHeaderMenu />
         </header>
 
         <main class="flex-1 min-w-0 min-h-0 md:mr-2 md:mb-2 overflow-hidden bp-sheet flex flex-col">
@@ -141,6 +149,7 @@
         "/automata" => "Workbenches / Automata & Formal Languages",
         "/daa" => "Workbenches / Algorithm Runtime Analyzer",
         "/structures" => "Workbenches / Tree & Graph Tracer",
+        "/notes" => "Cloud / Study Notebook",
         _ => "Studio Hub"
     };
 
@@ -190,6 +199,7 @@
         var next = AppState.IsDark ? "light" : "dark";
         AppState.SetTheme(next);
         await JS.InvokeVoidAsync("SuperCs.storage.applyTheme", next);
+        await Workspace.SyncPreferencesAsync();
     }
 
     private RenderFragment RenderNavLink(string href, string label, string icon) => builder =>
@@ -215,6 +225,7 @@
             "hub" => """<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65"><rect x="2" y="2" width="5" height="5" rx="1.5"/><rect x="9" y="2" width="5" height="5" rx="1.5"/><rect x="2" y="9" width="5" height="5" rx="1.5"/><rect x="9" y="9" width="5" height="5" rx="1.5"/></svg>""",
             "automata" => """<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="4" cy="8" r="2.2"/><circle cx="12" cy="8" r="2.5"/><circle cx="12" cy="8" r="1.1"/><path d="M6.2 8h3.3"/></svg>""",
             "daa" => """<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M2.5 12.5h11M4 10.5l2.8-3.2 2.4 1.6L13 4"/></svg>""",
+            "notes" => """<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65"><rect x="3" y="2" width="10" height="12" rx="2"/><path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3" stroke-linecap="round"/></svg>""",
             _ => """<svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="8" cy="3.5" r="1.8"/><circle cx="3.8" cy="12" r="1.8"/><circle cx="12.2" cy="12" r="1.8"/><path d="M7.1 5.1L4.6 10.3M8.9 5.1l2.5 5.2"/></svg>"""
         });
 

@@ -227,6 +227,7 @@ public sealed class AppStateService
         new("nav-automata", "Automata & Formal Languages", "DFA, NFA, CFG, PDA, Turing Machine studio", "Navigate", "/automata"),
         new("nav-daa", "Algorithm Runtime Analyzer", "Block builder, cost toggles, exact T(n) & Big-O", "Navigate", "/daa"),
         new("nav-structures", "Tree & Graph Tracer", "Binary, BST, AVL, Splay, (2,4), Red-Black & Graphs", "Navigate", "/structures"),
+        new("nav-notes", "Study Notebook", "Cloud-synced CS notes & saved problems (Supabase)", "Navigate", "/notes"),
 
         new("auto-palindrome", "TM Schema: Palindromes (w = w^R)", "Machine-schema diagram + macro & micro trace", "Automata", "/automata", "tm-palindrome"),
         new("auto-anbn-pda", "PDA: a^n b^n", "Empty-stack + final-state 5-column trace", "Automata", "/automata", "pda-anbn"),

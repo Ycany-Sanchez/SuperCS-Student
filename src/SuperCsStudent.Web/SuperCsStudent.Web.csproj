@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
     <ProjectReference Include="..\SuperCsStudent.Core\SuperCsStudent.Core.csproj" />
@@ -11,6 +11,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>53d62c4e-75f2-45de-8d67-5c829a1e3b4f</UserSecretsId>
   </PropertyGroup>
 
 </Project>

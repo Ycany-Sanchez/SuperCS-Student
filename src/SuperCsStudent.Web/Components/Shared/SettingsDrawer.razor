@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject AppStateService AppState
+@inject SupabaseWorkspaceService Workspace
 @inject IJSRuntime JS
 
 @if (AppState.SettingsOpen)
@@ -50,7 +51,7 @@
                         </div>
                         <select class="bp-input !h-8 font-mono text-xs"
                                 @bind="AppState.EmptyStringSymbol"
-                                @bind:after="AppState.Notify">
+                                @bind:after="OnPreferencesChangedAsync">
                             <option value="e">e</option>
                             <option value="ε">ε</option>
                             <option value="λ">λ</option>
@@ -64,7 +65,7 @@
                         </div>
                         <select class="bp-input !h-8 font-mono text-xs"
                                 @bind="AppState.BlankTapeSymbol"
-                                @bind:after="AppState.Notify">
+                                @bind:after="OnPreferencesChangedAsync">
                             <option value="#">#</option>
                             <option value="␣">␣</option>
                             <option value="_">_</option>
@@ -82,7 +83,7 @@
                         </div>
                         <input type="checkbox" class="w-4 h-4 accent-[var(--accent)] cursor-pointer"
                                @bind="AppState.SnapMotion"
-                               @bind:after="AppState.Notify" />
+                               @bind:after="OnPreferencesChangedAsync" />
                     </div>
                 </section>
                 <hr style="border-color: var(--border);" />
@@ -115,7 +116,7 @@
             </div>
 
             <div class="px-5 py-3 text-xs" style="border-top: 1px solid var(--border); color: var(--muted);">
-                All computation runs 100% locally in .NET 8 with zero external network calls.
+                Computation runs locally in .NET 8; account &amp; study notebook sync via Supabase.
             </div>
         </div>
     </div>
@@ -141,6 +142,13 @@
     {
         AppState.SetTheme(theme);
         await JS.InvokeVoidAsync("SuperCs.storage.applyTheme", theme);
+        await Workspace.SyncPreferencesAsync();
+    }
+
+    private async Task OnPreferencesChangedAsync()
+    {
+        AppState.Notify();
+        await Workspace.SyncPreferencesAsync();
     }
 
     private async Task ExportWorkspaceJson()
